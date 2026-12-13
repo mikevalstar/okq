@@ -256,7 +256,7 @@ fn mixed_verified_entries_derive_the_tier_without_panicking() {
 }
 
 #[test]
-fn malformed_trust_frontmatter_reads_as_defaults() {
+fn malformed_deadline_is_flagged_without_dropping_the_concept() {
     // Wrong-shaped trust values must degrade, not drop the concept (§11).
     let out = okq("docs/tests")
         .args(["get", "trust-malformed", "--json"])
@@ -267,10 +267,8 @@ fn malformed_trust_frontmatter_reads_as_defaults() {
         json.get("trust").is_none(),
         "tier should default to unverified"
     );
-    assert!(
-        json.get("stale").is_none(),
-        "unparseable stale_after is never stale"
-    );
+    assert_eq!(json["stale"], true);
+    assert_eq!(json["stale_after_malformed"], true);
     assert!(json.get("provenance").is_none(), "no readable events");
 }
 

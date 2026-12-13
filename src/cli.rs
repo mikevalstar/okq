@@ -136,8 +136,11 @@ Examples:
 
 const SPEC_EXAMPLES: &str = "\
 Examples:
-  # The exact OKF v0.2 specification text this okq build implements
+  # The exact OKF v0.3 specification text this okq build implements
   okq spec
+
+  # Read the previous edition
+  okq spec --okf-version 0.2
 
   # Read it comfortably
   okq spec | less
@@ -150,7 +153,7 @@ Examples:
   okq spec --json | jq -r .okf_version
 
 The text is embedded in the binary — an exact, offline copy of the upstream
-spec (github.com/GoogleCloudPlatform/knowledge-catalog), Apache-2.0.";
+spec (github.com/open-knowledge-format/open-knowledge-format), Apache-2.0.";
 
 const INIT_EXAMPLES: &str = "\
 Examples:
@@ -329,7 +332,7 @@ pub enum Command {
     #[command(after_help = SCHEMA_EXAMPLES, after_long_help = SCHEMA_EXAMPLES)]
     Schema(SchemaArgs),
 
-    /// Print the OKF specification this build implements (v0.2, verbatim).
+    /// Print the OKF specification this build implements (v0.3, verbatim).
     #[command(after_help = SPEC_EXAMPLES, after_long_help = SPEC_EXAMPLES)]
     Spec(SpecArgs),
 
@@ -376,7 +379,7 @@ pub struct NeighborsArgs {
     #[arg(long, value_enum, default_value_t = DirectionArg::Both)]
     pub direction: DirectionArg,
 
-    /// Restrict to these edge types (repeatable; e.g. `link`, `related`, `supersedes`).
+    /// Restrict to these edge types (repeatable; e.g. `link`, `sources[].resource`, `superseded_by`).
     #[arg(long, value_name = "TYPE")]
     pub edge: Vec<String>,
 }
@@ -473,7 +476,7 @@ pub struct ValidateArgs {
     #[arg(long, value_enum, default_value_t = SeverityArg::Warning, value_name = "LEVEL")]
     pub severity: SeverityArg,
 
-    /// Evaluate staleness (V12) against this ISO date instead of today.
+    /// Evaluate staleness (V12) at midnight UTC on this ISO date.
     #[arg(long, value_name = "YYYY-MM-DD")]
     pub today: Option<String>,
 }
@@ -509,6 +512,9 @@ pub struct SchemaArgs {
 /// Arguments for `okq spec`.
 #[derive(Args, Debug)]
 pub struct SpecArgs {
+    /// Select the embedded OKF edition (0.2 or the default 0.3).
+    #[arg(long, value_parser = ["0.2", "0.3"], hide_possible_values = true, hide_default_value = true, default_value = "0.3")]
+    pub okf_version: String,
     /// Print only the named section (matched by heading text or slug).
     #[arg(long, value_name = "HEADING")]
     pub section: Option<String>,
@@ -633,11 +639,11 @@ pub struct FindArgs {
     #[arg(long, value_name = "TIER")]
     pub trust: Vec<String>,
 
-    /// Keep only concepts past their `stale_after` date.
+    /// Keep concepts with an elapsed or malformed `stale_after`.
     #[arg(long)]
     pub stale: bool,
 
-    /// Evaluate staleness against this ISO date instead of today (reproducible).
+    /// Evaluate staleness at midnight UTC on this ISO date (reproducible).
     #[arg(long, value_name = "YYYY-MM-DD")]
     pub today: Option<String>,
 }

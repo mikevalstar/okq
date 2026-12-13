@@ -35,17 +35,22 @@ when working in a Markdown-with-frontmatter knowledge base.
 | `validate` | OKF conformance: unparseable, untyped, or malformed docs, plus dead links, deprecated targets, duplicate titles, and staleness. `--check`, `--severity`, `--today`. |
 | `lint` | Authoring hygiene beyond conformance, 13 coded rules (L1–L13). `--check`, `--rule`, `--ignore`. Never an error, never affects conformance. |
 | `schema <command>` | JSON Schema for a command's `--json` output (the agent contract). |
-| `spec` | Print the OKF specification this build implements (v0.2, verbatim, embedded — works offline, no bundle needed). `--section <heading>`. |
+| `spec` | Print the OKF specification this build implements (v0.3, or `--okf-version 0.2`, verbatim, embedded — works offline, no bundle needed). `--section <heading>`. |
 | `new <type> [title]` | Create one concept from a template (`adr` \| `feature`). `--list`. |
 | `init` | Scaffold a new OKF bundle (idempotent). |
 
 ## Trust & lifecycle
 
 Concept records carry `status` (draft/stable/deprecated), `trust`
-(unverified/machine-confirmed/human-reviewed, **derived** from `verified`), and
+(unverified/machine-confirmed/human-reviewed, derived from complete reviews at or after `generated.at`), and
 `stale`. Each is **omitted when at its default** — absent `status` means
 `stable`, absent `trust` means `unverified`, absent `stale` means not stale. Do
 not read absence as unknown.
+
+A malformed deadline sets both `stale` and `stale_after_malformed`. An absent
+deadline gives no evidence of freshness. Pin `--today YYYY-MM-DD` to evaluate
+at midnight UTC. OKF 0.3 excludes untyped Markdown from query results.
+Older and unversioned vaults keep plain Markdown support.
 
 Prefer verified, non-stale sources when assembling context:
 `okq find --trust human-reviewed`. `get` shows the `generated`/`verified` events

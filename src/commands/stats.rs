@@ -72,7 +72,7 @@ pub struct Hub {
 pub fn run(bundle_dir: &Path, args: &StatsArgs, no_ignore: bool) -> Result<StatsOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
     let bundle = corpus.bundle();
-    let graph = Graph::build(bundle, corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
 
     let concepts = corpus.concepts().count();
     let edges = graph.total_edges();
@@ -100,7 +100,7 @@ pub fn run(bundle_dir: &Path, args: &StatsArgs, no_ignore: bool) -> Result<Stats
         // totals add up to `concepts` and a bundle that ignores trust
         // frontmatter reads as "all unverified, all stable" rather than empty.
         *trust
-            .entry(crate::trust::tier_name(crate::trust::tier_of(fm)).to_string())
+            .entry(crate::trust::tier_name(fm.trust_tier()).to_string())
             .or_insert(0) += 1;
         *statuses.entry(fm.status().to_string()).or_insert(0) += 1;
     }
@@ -132,7 +132,7 @@ pub fn run(bundle_dir: &Path, args: &StatsArgs, no_ignore: bool) -> Result<Stats
         concepts,
         edges,
         link_density,
-        orphans: graph.orphans(bundle, corpus.hidden()).len(),
+        orphans: graph.orphan_ids(corpus.concepts()).len(),
         dead_links: graph.broken_count(),
         phantom_links: graph.phantom_count(),
         parse_errors: bundle

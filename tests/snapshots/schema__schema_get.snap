@@ -143,7 +143,14 @@ expression: "stdout(&[\"schema\", \"get\"])"
       ]
     },
     "stale": {
-      "description": "`true` when `stale_after` has passed, omitted otherwise. Evaluated\nagainst `--today` when given, else the system date.",
+      "description": "`true` when `stale_after` has passed or is malformed, omitted otherwise. Evaluated\nagainst `--today` when given, else the current instant.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "stale_after_malformed": {
+      "description": "True when a malformed review deadline caused the stale flag.",
       "type": [
         "boolean",
         "null"
@@ -161,7 +168,7 @@ expression: "stdout(&[\"schema\", \"get\"])"
       "type": "string"
     },
     "trust": {
-      "description": "Derived trust tier, omitted when `unverified` (the default when there is\nno `verified` key). Never stored in frontmatter: it is computed from the\n`verified` actors — any `human:` verifier yields `human-reviewed`,\nnon-human verifiers alone yield `machine-confirmed`.",
+      "description": "Derived trust tier, omitted when `unverified` (the default when there is\nno `verified` key). Never stored in frontmatter: it is computed from the\n`verified` actors — any current `human:` verifier yields `human-reviewed`,\nnon-human verifiers alone yield `machine-confirmed`.",
       "type": [
         "string",
         "null"

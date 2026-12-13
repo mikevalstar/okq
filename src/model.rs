@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use okf::{Bundle, Concept, ConceptId, Date, Frontmatter, Value};
+use okf::{Bundle, Concept, ConceptId, DateTime, Frontmatter, Value};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -186,11 +186,11 @@ pub struct ConceptRecord {
 impl ConceptRecord {
     /// Builds a record from a loaded concept, with a bundle-relative path.
     ///
-    /// `today` is the day staleness is evaluated against; `None` skips the
+    /// `today` is the instant staleness is evaluated against; `None` skips the
     /// staleness check. It is an explicit parameter rather than a clock read so
     /// that a caller can pin it (`find --today`) and get a reproducible answer
     /// (ADR-0014).
-    pub fn from_concept(bundle: &Bundle, c: &Concept, today: Option<Date>) -> Self {
+    pub fn from_concept(bundle: &Bundle, c: &Concept, today: Option<DateTime>) -> Self {
         let rel = c.path.strip_prefix(bundle.root()).unwrap_or(&c.path);
         ConceptRecord {
             id: c.id.to_string(),

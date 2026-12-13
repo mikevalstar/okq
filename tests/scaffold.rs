@@ -34,7 +34,7 @@ fn init_creates_a_conformant_queryable_bundle() {
     assert!(
         fs::read_to_string(dir.path().join("index.md"))
             .unwrap()
-            .contains("okf_version")
+            .contains("okf_version: \"0.3\"")
     );
 
     // Every concept is typed (conformant).
@@ -126,7 +126,7 @@ fn new_adr_auto_numbers_and_prints_path() {
     );
     let content = fs::read_to_string(path.trim()).unwrap();
     assert!(content.contains("type: adr"));
-    assert!(content.contains("title: Adopt Tantivy"));
+    assert!(content.contains("title: \"Adopt Tantivy\""));
     // v0.2 trust keys, not the superseded v0.1 `timestamp` that lint flags
     // (L5) — a scaffolded doc must pass okq's own lint (features/trust.md).
     assert!(content.contains("status: draft"));
@@ -329,4 +329,24 @@ fn new_points_at_okq_index_without_writing_it() {
         fs::read_to_string(dir.path().join("adrs/index.md")).unwrap(),
         "new should not rewrite the listing"
     );
+}
+
+#[test]
+fn yaml_sensitive_titles_round_trip() {
+    let dir = TempDir::new().unwrap();
+    for kind in ["adr", "feature"] {
+        let title = "Cache: retry #2";
+        okq(dir.path())
+            .args(["new", kind, title])
+            .assert()
+            .success();
+        let out = stdout(
+            okq(dir.path())
+                .args(["find", "--type", kind, "--json"])
+                .assert()
+                .success(),
+        );
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["results"][0]["title"], title);
+    }
 }

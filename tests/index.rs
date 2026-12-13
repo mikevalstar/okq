@@ -46,7 +46,7 @@ fn generates_root_and_subdir_listings() {
 
     // Root lists the folders and carries okf_version.
     let root = fs::read_to_string(dir.path().join("index.md")).unwrap();
-    assert!(root.contains("okf_version"));
+    assert!(root.contains("okf_version: \"0.3\""));
     assert!(root.contains("[adrs/](adrs/)"));
     assert!(root.contains("[features/](features/)"));
 
@@ -121,4 +121,18 @@ fn empty_bundle_does_not_panic() {
     okq(dir.path()).arg("index").assert().success();
     // Only the root index is written, listing nothing.
     assert!(dir.path().join("index.md").exists());
+}
+
+#[test]
+fn generating_an_index_does_not_hide_legacy_notes() {
+    for command in ["index", "init"] {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("note.md"), "# Existing note\n").unwrap();
+        okq(dir.path()).arg(command).assert().success();
+        okq(dir.path()).args(["get", "note"]).assert().success();
+        okq(dir.path())
+            .args(["index", "--check"])
+            .assert()
+            .success();
+    }
 }

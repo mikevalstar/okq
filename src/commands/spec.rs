@@ -21,10 +21,11 @@ pub const SCHEMA: &str = "okq.spec/v1";
 pub const SPEC_TEXT: &str = include_str!("../../spec/SPEC.md");
 
 /// The OKF version the embedded spec (and this okq build) targets.
-pub const OKF_VERSION: &str = "0.2";
+pub const OKF_VERSION: &str = "0.3";
 
 /// Where the embedded copy came from.
-pub const SOURCE_URL: &str =
+pub const SOURCE_URL: &str = "https://github.com/open-knowledge-format/open-knowledge-format/blob/dfef2d1572aba0f9a1b7d305f6cf02836b62cce1/SPEC.md";
+const PREVIOUS_SOURCE: &str =
     "https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md";
 
 /// The JSON envelope for `okq spec`.
@@ -50,10 +51,23 @@ pub struct SpecOutput {
 
 /// Runs `spec`: the whole document, or one section by heading text or slug.
 pub fn run(args: &SpecArgs) -> Result<SpecOutput, AppError> {
+    let (spec, okf_version, source) = match args.okf_version.as_str() {
+        "0.2" => (
+            include_str!("../../spec/SPEC-0.2.md"),
+            "0.2",
+            PREVIOUS_SOURCE,
+        ),
+        OKF_VERSION => (SPEC_TEXT, OKF_VERSION, SOURCE_URL),
+        version => {
+            return Err(AppError::Usage(format!(
+                "unsupported OKF version: {version}"
+            )));
+        }
+    };
     let (section, line, text) = match &args.section {
-        None => (None, None, SPEC_TEXT.to_string()),
+        None => (None, None, spec.to_string()),
         Some(query) => {
-            let secs = sections::parse_sections(SPEC_TEXT, sections::body_start_line(SPEC_TEXT));
+            let secs = sections::parse_sections(spec, sections::body_start_line(spec));
             let chosen = super::get::select_section(&secs, query, "the OKF spec")?;
             (
                 Some(chosen.heading.clone()),
@@ -64,8 +78,8 @@ pub fn run(args: &SpecArgs) -> Result<SpecOutput, AppError> {
     };
     Ok(SpecOutput {
         schema: SCHEMA,
-        okf_version: OKF_VERSION,
-        source: SOURCE_URL,
+        okf_version,
+        source,
         license: "Apache-2.0",
         section,
         line,
@@ -85,9 +99,13 @@ mod tests {
 
     #[test]
     fn whole_spec_is_verbatim() {
-        let out = run(&SpecArgs { section: None }).unwrap();
+        let out = run(&SpecArgs {
+            okf_version: OKF_VERSION.into(),
+            section: None,
+        })
+        .unwrap();
         assert_eq!(out.text, SPEC_TEXT);
-        assert_eq!(out.okf_version, "0.2");
+        assert_eq!(out.okf_version, "0.3");
         assert!(out.section.is_none());
     }
 
@@ -95,7 +113,7 @@ mod tests {
     fn embedded_spec_looks_like_the_spec() {
         // Guard the vendored copy: right document, right version, unmangled.
         assert!(SPEC_TEXT.starts_with("# Open Knowledge Format (OKF)"));
-        assert!(SPEC_TEXT.contains("**Version 0.2**"));
+        assert!(SPEC_TEXT.contains("**Version 0.3**"));
         assert!(SPEC_TEXT.contains("## 11. Conformance"));
     }
 
@@ -103,6 +121,7 @@ mod tests {
     fn section_by_heading_and_slug() {
         for query in ["5.3 Trust tiers", "5-3-trust-tiers"] {
             let out = run(&SpecArgs {
+                okf_version: OKF_VERSION.into(),
                 section: Some(query.into()),
             })
             .unwrap();
@@ -115,6 +134,7 @@ mod tests {
     #[test]
     fn missing_section_is_exit_5() {
         let err = run(&SpecArgs {
+            okf_version: OKF_VERSION.into(),
             section: Some("no such heading".into()),
         })
         .unwrap_err();

@@ -1,6 +1,6 @@
 # okq
 
-A fast, local command-line tool for searching and navigating [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) (OKF) bundles: directories of Markdown files with YAML frontmatter, cross-linked into a knowledge graph.
+A fast, local command-line tool for searching and navigating [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF) bundles: directories of Markdown files with YAML frontmatter, cross-linked into a knowledge graph.
 
 > Beta. Every command is implemented and tested. The `--json` shapes and exit codes are stable enough to script against. See the [design overview](docs/guides/design-overview.md) for how it's shaped and the [CHANGELOG](CHANGELOG.md) for releases.
 
@@ -130,7 +130,7 @@ Then invoke one with `/okq-explore`, `/okq-write-okf`, or `/okq-maintain`; `okq-
 | `okq validate` | Check OKF conformance; report unparseable/untyped/malformed docs, dead links, and staleness (alias `doctor`, `--check` for CI, `--today` for reproducible staleness). |
 | `okq lint` | Authoring hygiene beyond conformance: 13 coded rules (`--rule`/`--ignore`, `--check` for CI). Never affects conformance. |
 | `okq schema [<cmd>]` | JSON Schema for a command's `--json` output. |
-| `okq spec` | Print the OKF specification this build implements (v0.2, verbatim; `--section` for one heading). |
+| `okq spec` | Print the OKF specification this build implements (v0.3 by default, `--okf-version 0.2` for the previous edition; `--section` for one heading). |
 | `okq init` | Scaffold a new bundle: `adrs/` + `features/`, a seed ADR, a README. |
 | `okq new <type> [title]` | Add one concept from a template (`adr` numbers itself, `feature` slugifies). |
 | `okq index` | Regenerate the `index.md` directory listings (`--check` for CI). |
@@ -164,11 +164,14 @@ Ignored files are treated as if they weren't in the bundle: they don't show up i
 ## How it works
 
 - Search uses a BM25 index (Tantivy), cached per-bundle under your XDG cache directory and rebuilt when files change. okq never writes into the bundle itself.
+- New bundles use [OKF 0.3](docs/features/okf-03.md). A Markdown file needs a `type` to appear in 0.3 queries. Older and unversioned vaults retain plain Markdown support. When a new index would hide notes or break legacy paths, okq leaves the vault unversioned.
+- Only complete verifications at or after the last meaningful change count toward trust. `get` preserves review history. `find --stale` includes malformed deadlines (`stale_after_malformed: true`). Use `--today YYYY-MM-DD` to evaluate at midnight UTC.
+- Follow source links with `okq neighbors <id> --direction out --edge 'sources[].resource'`. Use `--edge superseded_by` to locate a replacement. Other OKF edges are `resource`, `computation`, `executor.resource`, and `attester.resource`.
 - The graph is built from inline Markdown links, from frontmatter relations (`related`, `supersedes`, `depends-on`, …), and from Obsidian-style `[[wikilinks]]` / `![[embeds]]` in the body (edge type `wikilink`; bare names resolve by filename, case-insensitively). Filter to any of them with `--edge`.
 - Results are locations, not document dumps: ranked `path:line` plus a short snippet. You expand what you want with `get`.
 - Frontmatter is optional: a Markdown file with no frontmatter is still a concept, and its `title` falls back to the filename (so plain note folders are searchable and navigable too).
 - **Obsidian-friendly.** Frontmatter `aliases:` resolve a note by any of its alternate names (`okq get Hooman`, `[[Hooman]]`) — below filenames, so a real file always wins. Inline `#tags` in the body count as tags alongside frontmatter `tags:`, so `find --tag` and `stats` see a vault's real tag set. And `deadlinks` separates a genuinely **broken** link from a **phantom** — a bare `[[Note]]` to a note you simply haven't written yet — listing only broken ones by default so it isn't thousands of false alarms on a vault.
-- Parsing and the data model come from the [`okf`](https://crates.io/crates/okf) crate (OKF v0.2), which accepts spaces, emoji, and Unicode in file names ([ADR-0013](docs/adrs/0013-back-to-upstream-okf.md)). okq adds the query and navigation layer on top.
+- Parsing and the data model come from the [`okf-core`](https://crates.io/crates/okf-core) crate (OKF v0.3), which accepts spaces, emoji, and Unicode in file names ([ADR-0013](docs/adrs/0013-back-to-upstream-okf.md)). okq adds the query and navigation layer on top.
 
 ## Exit codes
 

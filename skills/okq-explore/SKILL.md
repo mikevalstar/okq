@@ -70,3 +70,11 @@ says about X. That's a graph slice — start from `backlinks`/`find`, not `searc
 
 When the goal is to *write* a doc, switch to `okq-write-okf`; to *fix* link or
 status health, switch to `okq-maintain`.
+
+## Check evidence before answering
+
+Run `okq get <id> --json` for trust, status, deadlines and review history.
+Only current reviews count. Follow `okq neighbors <id> --direction out --edge 'sources[].resource'`
+for evidence and `--edge superseded_by` for a deprecated document's replacement.
+Cite the file and section. Disclose stale or unverified evidence. A computation
+definition alone does not establish an attested result.

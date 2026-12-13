@@ -1,7 +1,7 @@
 ---
 type: adr
 title: ADR-0012 — Depend on the published okf-permissive crate, not a git fork
-description: Superseded: depend on the published okf-permissive crate by version instead of a git fork.
+description: "Superseded: depend on the published okf-permissive crate by version instead of a git fork."
 status: superseded
 created: 2026-07-25
 updated: 2026-08-02

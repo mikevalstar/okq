@@ -30,7 +30,7 @@ Options:
           Disable colored output (also honors NO_COLOR)
 
       --today <YYYY-MM-DD>
-          Evaluate staleness (V12) against this ISO date instead of today
+          Evaluate staleness (V12) at midnight UTC on this ISO date
 
       --no-ignore
           Ignore all .okqignore files; query the full tree, nothing excluded

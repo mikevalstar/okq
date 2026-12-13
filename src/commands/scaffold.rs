@@ -70,10 +70,15 @@ pub fn init(bundle_dir: &Path, no_ignore: bool) -> Result<Vec<Action>, AppError>
     let date = templates::now_iso();
     let mut report = Vec::new();
 
+    let header = if bundle_dir.is_dir() && !bundle_dir.join("index.md").exists() {
+        super::index::version_header(&okf::Bundle::load(bundle_dir)?)
+    } else {
+        templates::VERSION_HEADER
+    };
     ensure_file(
         bundle_dir,
         "index.md",
-        &templates::root_index(&name),
+        &templates::root_index(&name, header),
         &mut report,
     )?;
     ensure_file(

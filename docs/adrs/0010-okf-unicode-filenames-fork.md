@@ -1,7 +1,7 @@
 ---
 type: adr
 title: ADR-0010 — Widen the okf fork to allow emoji and Unicode in file names
-description: Superseded: widen the okf fork to allow emoji and arbitrary Unicode in file names.
+description: "Superseded: widen the okf fork to allow emoji and arbitrary Unicode in file names."
 status: superseded
 created: 2026-07-07
 updated: 2026-07-25

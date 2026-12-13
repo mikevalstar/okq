@@ -191,7 +191,7 @@ pub fn run(bundle_dir: &Path, args: &GetArgs, no_ignore: bool) -> Result<Got, Ap
             title: crate::model::concept_title(concept),
             trust: crate::trust::ConceptTrust::from_frontmatter(
                 frontmatter,
-                okf::Date::today_utc(),
+                okf::DateTime::now_utc(),
             ),
             provenance: trust_events(frontmatter),
             frontmatter: frontmatter_json,
@@ -210,8 +210,7 @@ fn trust_events(fm: &okf::Frontmatter) -> Option<TrustEvents> {
         by: g.by.map(|a| a.as_str().to_string()),
         at: g.at.map(|d| d.raw),
     });
-    let verified: Vec<TrustEvent> = fm
-        .verified()
+    let verified: Vec<TrustEvent> = crate::trust::verification_events(fm)
         .into_iter()
         .map(|v| TrustEvent {
             by: v.by.map(|a| a.as_str().to_string()),

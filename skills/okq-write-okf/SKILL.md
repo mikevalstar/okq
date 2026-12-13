@@ -21,7 +21,7 @@ $EDITOR "$(okq new feature 'Saved searches')"   # create then open
 ```
 
 `okq new` emits the **canonical OKF well-known keys** —
-`type`, `title`, `description`, `tags`, `timestamp` — and a body skeleton:
+`type`, `title`, `description`, `tags`, `status`, `generated` — and a body skeleton:
 ADRs get Status / Context / Decision / Consequences; features get Summary /
 Motivation / Behavior / Acceptance criteria / Open questions. Fill the skeleton;
 keep the headings.
@@ -33,6 +33,17 @@ adds `status` (draft → accepted → active → deprecated), `created`, `update
 `milestone`, and `related`. If a `_template.md` exists, copy and follow *it*
 rather than the bare `okq new` output, so the new doc matches the bundle. When in
 doubt, read an existing accepted doc of the same type as your model.
+
+## OKF 0.3
+
+Use `okq spec --section 5-3-trust-tiers` for the current review rules.
+Update `generated.by` and `generated.at` on meaningful edits. Preserve earlier
+reviews as history. Record a human verification only after that person confirms
+the current content. Use a date or a timestamp with an explicit offset.
+For a replacement, retain the old document with `status: deprecated` and
+`superseded_by: /path/to/current.md`. A leading slash starts at the bundle root.
+Other paths start in the current file's directory. Cite evidence with
+`sources[].resource`. Preserve unknown fields when editing.
 
 ## Frontmatter rules
 

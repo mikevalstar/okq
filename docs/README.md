@@ -11,6 +11,8 @@ This project is **documentation-first**: decisions, features, and workflows are 
 
 It is also, deliberately, **dogfooding**. `okq` is a query and navigation tool for [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) (OKF) bundles — collections of Markdown files with YAML frontmatter, cross-linked into a knowledge graph. This `docs/` tree is intentionally OKF-*shaped*: one concept per file, frontmatter on every doc, cross-links between them. That means `okq` is run against its own documentation as a real test corpus ([ADR-0005](adrs/0005-dogfood-okq-for-docs.md)). We eat our own dog food.
 
+See [OKF 0.3 compatibility](features/okf-03.md) for the new consumer rules and legacy behavior.
+
 ## Structure
 
 | Folder | What goes here | When to write one |

@@ -89,7 +89,7 @@ pub fn run(bundle_dir: &Path, args: &IndexArgs, no_ignore: bool) -> Result<Index
                 .map_err(|e| AppError::Io(format!("reading {}: {e}", target.display())))?;
             inject(&current, &block)
         } else {
-            scaffold(dir, bundle.root(), &block)
+            scaffold(dir, bundle, &block)
         };
 
         let verb = if !existed {
@@ -205,16 +205,25 @@ fn inject(existing: &str, block: &str) -> String {
     }
 }
 
-/// A fresh `index.md` for a directory that has none. The root carries
-/// `okf_version` (OKF §12); subdirectory indexes carry no frontmatter (§8).
-fn scaffold(dir: &str, root: &Path, block: &str) -> String {
+/// Keep legacy vaults unversioned when declaring 0.3 would hide notes or
+/// change the meaning of existing paths.
+pub(super) fn version_header(bundle: &okf::Bundle) -> &'static str {
+    if bundle.non_concepts().is_empty() && bundle.legacy_path_fields().is_empty() {
+        crate::templates::VERSION_HEADER
+    } else {
+        ""
+    }
+}
+
+fn scaffold(dir: &str, bundle: &okf::Bundle, block: &str) -> String {
+    let root = bundle.root();
     if dir.is_empty() {
         let name = root
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| "Knowledge base".to_string());
-        format!("---\nokf_version: \"0.2\"\n---\n\n# {name}\n\n{block}\n")
+        format!("{}# {name}\n\n{block}\n", version_header(bundle))
     } else {
         format!("# {}\n\n{block}\n", last_seg(dir))
     }

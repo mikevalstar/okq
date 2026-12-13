@@ -11,6 +11,31 @@ attaches prebuilt binaries to the GitHub Release.
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-13
+
+### Added
+
+- `okq spec` embeds the official OKF 0.3 specification. Select the previous
+  text with `okq spec --okf-version 0.2`.
+- Graph queries now follow all six OKF path fields, including
+  `--edge 'sources[].resource'` and `--edge superseded_by`. Missing local
+  paths appear in `deadlinks`. Assets and external resources stay out of the graph.
+
+### Changed
+
+- Only current, complete reviews confer trust, including in older bundles.
+  Earlier events remain visible in `get`. Freshness compares absolute instants.
+  Malformed deadlines set `stale` and `stale_after_malformed` to true.
+- Updated the four bundled agent skills and new bundle templates for OKF 0.3.
+  Existing version declarations are preserved. Vaults relying on untyped notes
+  or legacy path resolution remain unversioned when creating their first index.
+- Updated `okf-core` and `okf-validator` to 0.3.0. In bundles declaring OKF 0.3,
+  Markdown files without a `type` are excluded from queries and trigger a
+  validation warning. Older and unversioned bundles keep these files queryable
+  and continue to fail `validate --check` for a missing `type`.
+- Updated Rust dependencies, including `ureq` 3.6.0, which now uses AWS-LC
+  for TLS when installing skills from a repository.
+
 ## [0.10.0] — 2026-10-31
 
 ### Changed
@@ -484,7 +509,8 @@ dogfooded against this repo's own `docs/` bundle.
   taxonomy ([ADR-0004](docs/adrs/0004-exit-code-taxonomy.md)), and token-frugal
   `path:line` output.
 
-[Unreleased]: https://github.com/mikevalstar/okq/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/mikevalstar/okq/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mikevalstar/okq/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mikevalstar/okq/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/mikevalstar/okq/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mikevalstar/okq/compare/v0.8.0...v0.9.0

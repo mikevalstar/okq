@@ -515,3 +515,88 @@ fn percent_encoded_links_resolve_to_spaced_and_emoji_filenames() {
 
     okq(dir.path()).arg("deadlinks").assert().success();
 }
+
+#[test]
+fn legacy_notes_participate_in_the_graph_but_okf_03_skips_them() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    write(
+        root.join("typed.md"),
+        "---\ntype: doc\n---\n[Plain](plain.md)\n",
+    );
+    write(root.join("plain.md"), "[Typed](typed.md)\n");
+    write(root.join("index.md"), "---\nokf_version: \"0.2\"\n---\n");
+    assert_eq!(ids(&json(root, &["backlinks", "typed"])), ["plain"]);
+    assert_eq!(ids(&json(root, &["backlinks", "plain"])), ["typed"]);
+    assert!(ids(&json(root, &["orphans"])).is_empty());
+
+    write(root.join("index.md"), "---\nokf_version: \"0.3\"\n---\n");
+    assert_eq!(ids(&json(root, &["find"])), ["typed"]);
+    assert!(ids(&json(root, &["backlinks", "typed"])).is_empty());
+    okq(root).args(["deadlinks", "--check"]).assert().success();
+    okq(root).args(["validate", "--check"]).assert().success();
+}
+
+#[test]
+fn okf_path_fields_resolve_in_both_directions_and_respect_ignores() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    write(root.join("index.md"), "---\nokf_version: \"0.3\"\n---\n");
+    write(
+        root.join("sub/metric.md"),
+        "---\ntype: metric\nstatus: deprecated\nresource: /data.md\nsources: [{resource: ../data.md}, {resource: 'https://example.org'}, {resource: 'all queries'}]\ncomputation: /data.md\nexecutor: {resource: /data.md}\nattester: {resource: /data.md}\nsuperseded_by: /data.md\n---\n",
+    );
+    write(root.join("data.md"), "---\ntype: table\n---\n");
+    write(root.join("asset.sql"), "SELECT 1");
+    write(
+        root.join("other.md"),
+        "---\ntype: doc\nresource: /asset.sql\n---\n",
+    );
+    for edge in [
+        "resource",
+        "sources[].resource",
+        "computation",
+        "executor.resource",
+        "attester.resource",
+        "superseded_by",
+    ] {
+        assert_eq!(
+            ids(&json(root, &["backlinks", "data", "--edge", edge])),
+            ["sub/metric"],
+            "{edge}"
+        );
+        assert_eq!(
+            ids(&json(
+                root,
+                &[
+                    "neighbors",
+                    "sub/metric",
+                    "--direction",
+                    "out",
+                    "--edge",
+                    edge
+                ]
+            )),
+            ["data"]
+        );
+    }
+    assert_eq!(json(root, &["deadlinks"])["count"], 0);
+    write(root.join(".okqignore"), "data.md\n");
+    assert_eq!(json(root, &["deadlinks"])["count"], 6);
+    assert!(ids(&json(root, &["neighbors", "sub/metric"])).is_empty());
+}
+
+#[test]
+fn legacy_root_path_fallback_stops_in_03() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path();
+    write(
+        root.join("sub/doc.md"),
+        "---\ntype: doc\nresource: data.md\n---\n",
+    );
+    write(root.join("data.md"), "---\ntype: doc\n---\n");
+    assert_eq!(ids(&json(root, &["backlinks", "data"])), ["sub/doc"]);
+    write(root.join("index.md"), "---\nokf_version: \"0.3\"\n---\n");
+    assert!(ids(&json(root, &["backlinks", "data"])).is_empty());
+    assert_eq!(json(root, &["deadlinks"])["results"][0]["raw"], "data.md");
+}

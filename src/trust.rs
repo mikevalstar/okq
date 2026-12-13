@@ -1,27 +1,8 @@
-//! Trust & lifecycle values, derived from OKF v0.2 frontmatter.
-//!
-//! okf owns the semantics (`§5.2`–`§5.5`): `status()` reads the lifecycle
-//! value, and the `verified` / `stale_after` keys carry the rest. okq's job
-//! here is to turn those into the small, serializable shape the shared concept
-//! envelope carries, and to decide what counts as a default worth omitting.
-//!
-//! **Two predicates okq computes itself.** okf 0.2.7 tightened
-//! `Frontmatter::trust_tier()` and `is_stale_on()` to require a full ISO-8601
-//! timestamp with a time of day *and* an explicit UTC offset, so a bare
-//! `at: 2026-07-14` stops counting. okq reads bundles it did not write —
-//! including ones its own older releases scaffolded with bare dates — and
-//! silently reclassifying those as `unverified` is the wrong failure mode for a
-//! trust signal. So [`tier_of`] counts any named verifier and [`is_stale`]
-//! accepts a date *or* a datetime — which is what okf 0.2.1 did. `okq validate`
-//! still reports the imprecise value as a V6/V7/V11 warning, so an author is
-//! told to tighten it (ADR-0016).
-//!
-//! Every field is **omitted at its spec-defined default** (ADR-0014): absent
-//! `status` means `stable`, absent `trust` means `unverified`, absent `stale`
-//! means not stale. A concept with no trust frontmatter therefore serializes
-//! exactly as it did before this existed. See `docs/features/trust.md`.
+//! OKF 0.3 trust and lifecycle values. The upstream library calculates
+//! current reviews and compares absolute instants. Keep the compact defaults
+//! of the existing JSON envelopes and expose malformed deadlines explicitly.
 
-use okf::{Actor, Concept, Date, Frontmatter, Status, TrustTier};
+use okf::{Concept, Date, DateTime, Freshness, Frontmatter, Status, TrustTier};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -38,31 +19,36 @@ pub struct ConceptTrust {
     pub status: Option<String>,
     /// Derived trust tier, omitted when `unverified` (the default when there is
     /// no `verified` key). Never stored in frontmatter: it is computed from the
-    /// `verified` actors — any `human:` verifier yields `human-reviewed`,
+    /// `verified` actors — any current `human:` verifier yields `human-reviewed`,
     /// non-human verifiers alone yield `machine-confirmed`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trust: Option<String>,
-    /// `true` when `stale_after` has passed, omitted otherwise. Evaluated
-    /// against `--today` when given, else the system date.
+    /// `true` when `stale_after` has passed or is malformed, omitted otherwise. Evaluated
+    /// against `--today` when given, else the current instant.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stale: Option<bool>,
+    /// True when a malformed review deadline caused the stale flag.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stale_after_malformed: Option<bool>,
 }
 
 impl ConceptTrust {
     /// Derives the envelope values for a concept, evaluating staleness against
     /// `today` (`None` skips the staleness check entirely).
-    pub fn of(c: &Concept, today: Option<Date>) -> Self {
+    pub fn of(c: &Concept, today: Option<DateTime>) -> Self {
         Self::from_frontmatter(&c.document.frontmatter, today)
     }
 
     /// Same, from frontmatter alone — `get` already holds one.
-    pub fn from_frontmatter(fm: &Frontmatter, today: Option<Date>) -> Self {
+    pub fn from_frontmatter(fm: &Frontmatter, today: Option<DateTime>) -> Self {
         let status = fm.status();
-        let tier = tier_of(fm);
+        let tier = fm.trust_tier();
+        let freshness = today.map(|now| fm.freshness_at(now));
         ConceptTrust {
             status: (status != Status::Stable).then(|| status.to_string()),
             trust: (tier != TrustTier::Unverified).then(|| tier_name(tier).to_string()),
-            stale: today.and_then(|d| is_stale(fm, d).then_some(true)),
+            stale: freshness.is_some_and(|f| f.is_stale()).then_some(true),
+            stale_after_malformed: (freshness == Some(Freshness::Malformed)).then_some(true),
         }
     }
 
@@ -82,52 +68,20 @@ impl ConceptTrust {
         if let Some(t) = &self.trust {
             out.push(t.clone());
         }
-        if self.stale == Some(true) {
+        if self.stale_after_malformed == Some(true) {
+            out.push("malformed stale_after".to_string());
+        } else if self.stale == Some(true) {
             out.push("stale".to_string());
         }
         out
     }
 }
 
-/// The trust tier a concept's `verified` events derive to.
-///
-/// An event counts when it **names a verifier**. The tier answers *who* has
-/// reviewed this, not *when*, so a missing or imprecise `at` does not change
-/// the answer — which is also what okf 0.2.1 did. Any human verifier wins;
-/// non-human verifiers alone yield `machine-confirmed`; no named verifier is
-/// `unverified`. Ordering events by time is a separate question, and one that
-/// does need a parseable timestamp.
-///
-/// See the module docs for why okq derives this rather than calling
-/// `Frontmatter::trust_tier()`.
-pub fn tier_of(fm: &Frontmatter) -> TrustTier {
-    let mut usable = fm
-        .verified()
-        .into_iter()
-        .filter(|v| {
-            v.by.as_ref()
-                .is_some_and(|by| !by.as_str().trim().is_empty())
-        })
-        .peekable();
-    if usable.peek().is_none() {
-        TrustTier::Unverified
-    } else if usable.any(|v| v.by.as_ref().is_some_and(Actor::is_human)) {
-        TrustTier::HumanReviewed
-    } else {
-        TrustTier::MachineConfirmed
-    }
-}
-
-/// Whether `stale_after` has passed on `today`, accepting a bare date where okf
-/// 0.2.7 requires a full offset-bearing timestamp.
-///
-/// A datetime is compared on its date part, without shifting by any offset —
-/// matching the reference implementation's truncation. Missing or unparseable
-/// means never stale.
-pub fn is_stale(fm: &Frontmatter, today: Date) -> bool {
-    fm.stale_after()
-        .and_then(|f| f.datetime)
-        .is_some_and(|dt| today >= dt.date)
+/// Keep partial events visible in `get` history without granting trust.
+/// OKF 0.3's `verified()` discards events without a timestamp.
+pub(crate) fn verification_events(fm: &Frontmatter) -> Vec<okf::trust::Verification> {
+    fm.get("verified")
+        .map_or_else(Vec::new, okf::trust::Verification::list_from_value)
 }
 
 /// Canonical spelling of a trust tier, for filters and distributions.
@@ -142,20 +96,22 @@ pub fn tier_name(tier: TrustTier) -> &'static str {
 /// The tier names a `--trust` filter accepts, in ascending order of confidence.
 pub const TIER_NAMES: [&str; 3] = ["unverified", "machine-confirmed", "human-reviewed"];
 
-/// Parses a `--today YYYY-MM-DD` value, falling back to the system date when no
+/// Parses a `--today YYYY-MM-DD` value, falling back to the current instant when no
 /// flag was given.
 ///
 /// Staleness is the one okq predicate whose answer depends on the clock, so the
 /// flag exists to make it reproducible (ADR-0014): same bundle plus same
 /// `--today` gives the same answer.
-pub fn resolve_today(flag: Option<&str>) -> Result<Option<Date>, crate::error::AppError> {
+pub fn resolve_today(flag: Option<&str>) -> Result<Option<DateTime>, crate::error::AppError> {
     match flag {
-        Some(raw) => Date::parse(raw.trim()).map(Some).ok_or_else(|| {
-            crate::error::AppError::Usage(format!(
-                "--today must be an ISO date (YYYY-MM-DD), got {raw:?}"
-            ))
-        }),
-        None => Ok(Date::today_utc()),
+        Some(raw) => Date::parse(raw.trim())
+            .map(|d| Some(d.to_utc_datetime()))
+            .ok_or_else(|| {
+                crate::error::AppError::Usage(format!(
+                    "--today must be an ISO date (YYYY-MM-DD), got {raw:?}"
+                ))
+            }),
+        None => Ok(DateTime::now_utc()),
     }
 }
 
@@ -169,8 +125,8 @@ mod tests {
         Document::parse(&text).unwrap().frontmatter
     }
 
-    fn today() -> Option<Date> {
-        Date::parse("2026-08-02")
+    fn today() -> Option<DateTime> {
+        Date::parse("2026-08-02").map(|d| d.to_utc_datetime())
     }
 
     #[test]
@@ -238,7 +194,6 @@ mod tests {
             "type: doc\nverified: yesterday",
             "type: doc\nverified: [1, 2, 3]",
             "type: doc\ngenerated: sometime",
-            "type: doc\nstale_after: not-a-date",
         ] {
             let t = ConceptTrust::from_frontmatter(&fm(yaml), today());
             assert!(t.is_default(), "{yaml:?} should degrade to defaults");
@@ -249,7 +204,7 @@ mod tests {
     fn labels_list_non_defaults_in_order() {
         let t = ConceptTrust::from_frontmatter(
             &fm(
-                "type: doc\nstatus: draft\nverified: { by: 'human:mike' }\nstale_after: 2026-01-01",
+                "type: doc\nstatus: draft\nverified: { by: 'human:mike', at: 2026-02-01 }\nstale_after: 2026-01-01",
             ),
             today(),
         );

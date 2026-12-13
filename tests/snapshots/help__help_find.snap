@@ -41,10 +41,10 @@ Options:
           Require this derived trust tier (repeatable; any matches — OR)
 
       --stale
-          Keep only concepts past their `stale_after` date
+          Keep concepts with an elapsed or malformed `stale_after`
 
       --today <YYYY-MM-DD>
-          Evaluate staleness against this ISO date instead of today (reproducible)
+          Evaluate staleness at midnight UTC on this ISO date (reproducible)
 
   -h, --help
           Print help (see a summary with '-h')

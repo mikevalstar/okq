@@ -98,3 +98,12 @@ okq deadlinks --check && okq orphans --check
 
 Use it in CI or a pre-commit hook so doc rot can't land. Branch on `$?`, not the
 text output.
+
+## Review OKF 0.3 bundles
+
+Run `okq validate --check` and `okq find --stale`. Inspect malformed deadlines
+before setting a new review date. Use `okq backlinks <id> --edge 'sources[].resource'`
+to find dependents after a source changes. Preserve prior verification events
+and request a new review after substantive edits. Check `superseded_by` when
+retiring a document. Read `okq spec --section 13-1-breaking-changes` before
+changing a bundle's version declaration.

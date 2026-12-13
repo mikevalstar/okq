@@ -301,7 +301,8 @@ fn malformed_trust_frontmatter_degrades_without_panicking() {
     let out = json(dir.path(), &["find"]);
     let junk = record(&out, "junk");
     assert!(junk.get("trust").is_none());
-    assert!(junk.get("stale").is_none());
+    assert_eq!(junk["stale"], true);
+    assert_eq!(junk["stale_after_malformed"], true);
     okq(dir.path()).args(["get", "junk"]).assert().success();
 }
 
@@ -315,4 +316,38 @@ fn index_listings_never_carry_date_dependent_output() {
         !index.contains("stale"),
         "index.md leaked a trust value:\n{index}"
     );
+}
+
+#[test]
+fn only_current_complete_reviews_contribute_to_trust() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root.join("a.md"),
+        "---\ntype: note\ngenerated: { by: 'process:writer', at: 2026-12-02 }\nverified:\n  - { by: 'human:mike', at: 2026-12-01 }\n  - { by: 'human:sam' }\n  - { by: 'team:docs', at: 2026-12-02 }\n---\n",
+    );
+    let got = json(root, &["get", "a"]);
+    assert_eq!(got["trust"], "machine-confirmed");
+    assert_eq!(got["provenance"]["verified"].as_array().unwrap().len(), 3);
+    assert!(ids(&json(root, &["find", "--trust", "human-reviewed"])).is_empty());
+    assert_eq!(json(root, &["stats"])["trust"]["machine-confirmed"], 1);
+}
+
+#[test]
+fn stale_filter_compares_instants_and_flags_malformed_deadlines() {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, deadline) in [
+        ("later", "2026-12-01T23:00:00-02:00"),
+        ("due", "2026-12-02T02:00:00+02:00"),
+        ("bad", "tomorrow"),
+    ] {
+        write(
+            dir.path().join(format!("{name}.md")),
+            &format!("---\ntype: doc\nstale_after: {deadline}\n---\n"),
+        );
+    }
+    let v = json(dir.path(), &["find", "--stale", "--today", "2026-12-02"]);
+    assert_eq!(ids(&v), ["bad", "due"]);
+    assert_eq!(record(&v, "bad")["stale_after_malformed"], true);
+    assert!(record(&v, "due").get("stale_after_malformed").is_none());
 }

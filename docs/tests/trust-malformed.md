@@ -16,8 +16,8 @@ Every trust key here holds a value of the wrong shape: `generated` and
 not a date.
 
 None of this is an error. §11 requires a consumer to keep reading, so the
-concept loads, stays queryable, and reports the **defaults** — trust tier
-`unverified`, not stale. What it must never do is panic, drop the concept, or
+concept loads, stays queryable, and reports the trust tier `unverified`
+and flags the malformed deadline as stale. What it must never do is panic, drop the concept, or
 invent a value.
 
 The counterpart, [trust-shapes.md](trust-shapes.md), covers the valid shapes.

@@ -1,7 +1,7 @@
 ---
 type: feature
 title: okq get — expand one concept on demand
-description: Print one concept's frontmatter, body or a single section: the expand-on-demand step after search or find.
+description: "Print one concept's frontmatter, body or a single section: the expand-on-demand step after search or find."
 status: active # draft | accepted | active | deprecated
 created: 2026-06-26
 updated: 2026-07-31

@@ -30,9 +30,14 @@ fn needs_no_bundle() {
 fn json_envelope_carries_version_provenance_and_text() {
     let v: serde_json::Value = serde_json::from_str(&stdout(&["spec", "--json"])).unwrap();
     assert_eq!(v["schema"], "okq.spec/v1");
-    assert_eq!(v["okf_version"], "0.2");
+    assert_eq!(v["okf_version"], "0.3");
     assert_eq!(v["license"], "Apache-2.0");
-    assert!(v["source"].as_str().unwrap().contains("knowledge-catalog"));
+    assert!(
+        v["source"]
+            .as_str()
+            .unwrap()
+            .contains("open-knowledge-format/open-knowledge-format")
+    );
     assert_eq!(v["text"], SPEC_TEXT);
     assert!(v.get("section").is_none());
 }
@@ -64,4 +69,26 @@ fn unknown_section_exits_5() {
         .assert()
         .failure()
         .code(5);
+}
+
+#[test]
+fn previous_edition_and_its_sections_remain_available() {
+    let args = ["spec", "--okf-version", "0.2"];
+    assert_eq!(stdout(&args), include_str!("../spec/SPEC-0.2.md"));
+    let v: serde_json::Value = serde_json::from_str(&stdout(&[
+        "spec",
+        "--okf-version",
+        "0.2",
+        "--section",
+        "5.3 Trust tiers",
+        "--json",
+    ]))
+    .unwrap();
+    assert_eq!(v["okf_version"], "0.2");
+    assert!(v["source"].as_str().unwrap().contains("knowledge-catalog"));
+    assert!(!v["text"].as_str().unwrap().contains("generated.at"));
+    okq()
+        .args(["spec", "--okf-version", "0.9"])
+        .assert()
+        .code(2);
 }

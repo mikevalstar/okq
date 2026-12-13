@@ -1,6 +1,6 @@
 //! `okq validate` (alias `doctor`) — report OKF conformance diagnostics.
 //! See `docs/features/validate.md`. A thin presentation layer over
-//! `okf_validator::validate_bundle_at`: okq adds the envelope, `--json`,
+//! `okf_validator::validate_bundle_at_instant`: okq adds the envelope, `--json`,
 //! severity filtering, and the exit-code contract. The rule set itself lives in
 //! okf.
 //!
@@ -86,7 +86,25 @@ pub fn run(
 ) -> Result<ValidateOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
     let today = trust::resolve_today(args.today.as_deref())?;
-    let report = okf_validator::validate_bundle_at(corpus.bundle(), today);
+    let mut report = okf_validator::validate_bundle_at_instant(corpus.bundle(), today);
+    // Before OKF 0.3, an untyped Markdown document failed the conformance
+    // gate. Preserve that contract for legacy bundles, including plain vaults.
+    if corpus.bundle().legacy_fallbacks_apply() {
+        let paths: std::collections::HashSet<_> = corpus
+            .bundle()
+            .non_concepts()
+            .iter()
+            .map(|file| &file.path)
+            .collect();
+        for d in &mut report.diagnostics {
+            if d.path.as_ref().is_some_and(|p| paths.contains(p))
+                && d.message.starts_with("not a concept:")
+            {
+                d.severity = okf_validator::Severity::Error;
+                d.message = "missing required `type` in frontmatter".into();
+            }
+        }
+    }
 
     // Drop findings for files excluded by .okqignore *first*, so counts and
     // conformance reflect the queryable bundle — not docs okq never loads.

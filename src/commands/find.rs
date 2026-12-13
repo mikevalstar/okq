@@ -7,7 +7,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use okf::{Concept, Date, Frontmatter, TrustTier, Value};
+use okf::{Concept, DateTime, Frontmatter, TrustTier, Value};
 use regex::Regex;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -68,8 +68,8 @@ struct Predicate<'a> {
     tiers: Vec<TrustTier>,
     /// Keep only concepts past their `stale_after` on `today`.
     stale_only: bool,
-    /// The day staleness is evaluated against.
-    today: Option<Date>,
+    /// The instant staleness is evaluated against.
+    today: Option<DateTime>,
 }
 
 struct WherePred {
@@ -84,7 +84,7 @@ enum Matcher {
 }
 
 impl<'a> Predicate<'a> {
-    fn build(args: &'a FindArgs, today: Option<Date>) -> Result<Self, AppError> {
+    fn build(args: &'a FindArgs, today: Option<DateTime>) -> Result<Self, AppError> {
         let wheres = args
             .where_
             .iter()
@@ -175,13 +175,13 @@ impl<'a> Predicate<'a> {
             }
         }
 
-        if !self.tiers.is_empty() && !self.tiers.contains(&crate::trust::tier_of(fm)) {
+        if !self.tiers.is_empty() && !self.tiers.contains(&fm.trust_tier()) {
             return false;
         }
 
         if self.stale_only {
             match self.today {
-                Some(today) if crate::trust::is_stale(fm, today) => {}
+                Some(today) if fm.is_stale_at(today) => {}
                 _ => return false,
             }
         }

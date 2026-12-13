@@ -1,20 +1,13 @@
 //! Embedded templates and content generators for `okq init` / `okq new`.
 //!
-//! Frontmatter follows the Google OKF v0.2 well-known keys — `type`/`title`/
+//! Frontmatter follows the Google OKF v0.3 well-known keys — `type`/`title`/
 //! `description`/`tags`, plus the trust keys `generated` and `status` (§5.2,
 //! §5.4). We don't impose this repo's own extensions (created/updated) on
 //! adopters.
 //!
-//! The v0.1 `timestamp` key is deliberately **not** emitted: v0.2 supersedes it
-//! with `generated: { by, at }`, and `okq validate` flags it (V19). A
-//! scaffolded bundle should pass `okq lint` and `okq validate` on the rules it
-//! can control — which is why `generated.at` is a full offset-bearing
-//! timestamp rather than a bare date: okf 0.2.7 reports anything less as a V6
-//! warning (ADR-0016). okq still *reads* bare dates, so bundles scaffolded by
-//! older releases keep their trust tier; see `src/trust.rs`. `generated.by`
-//! records okq honestly — it did write this stub — in the §7 agent form
-//! `<producer>/<version>`; an author replaces it when the content becomes
-//! theirs. See `docs/features/scaffold.md` and `docs/features/trust.md`.
+//! Use a UTC instant for the last meaningful change. Date-only timestamps
+//! are also readable as midnight UTC under OKF 0.3 §5.
+//! The scaffold records okq as its generating actor under §7.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -28,12 +21,8 @@ pub const INDEX_BEGIN: &str = "<!-- okq:index:begin -->";
 /// Closing marker for the generated `index.md` listing.
 pub const INDEX_END: &str = "<!-- okq:index:end -->";
 
-/// Now as an OKF v0.2 timestamp — ISO-8601 with a time of day and an explicit
+/// Now as an OKF v0.3 timestamp — ISO-8601 with a time of day and an explicit
 /// UTC offset (`2026-09-05T14:23:07Z`), for frontmatter `generated.at`.
-///
-/// okf 0.2.7 requires both parts: a bare `YYYY-MM-DD` is reported as a V6/V7
-/// warning and does not count as a verification event. Authoring may read the
-/// clock — the determinism principle binds queries, not writes.
 pub fn now_iso() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -70,7 +59,7 @@ pub fn adr(title: &str, date: &str) -> String {
     format!(
         "---\n\
          type: adr\n\
-         title: {title}\n\
+         title: {yaml_title}\n\
          description: One-line summary of the decision.\n\
          tags: []\n\
          status: draft\n\
@@ -94,6 +83,7 @@ pub fn adr(title: &str, date: &str) -> String {
          ## Consequences\n\
          \n\
          What becomes easier, what becomes harder.\n",
+        yaml_title = serde_json::to_string(title).expect("string serialization"),
         actor = okq_actor()
     )
 }
@@ -103,7 +93,7 @@ pub fn feature(title: &str, date: &str) -> String {
     format!(
         "---\n\
          type: feature\n\
-         title: {title}\n\
+         title: {yaml_title}\n\
          description: One-line summary of the capability.\n\
          tags: []\n\
          status: draft\n\
@@ -131,6 +121,7 @@ pub fn feature(title: &str, date: &str) -> String {
          ## Open questions\n\
          \n\
          - Anything unresolved.\n",
+        yaml_title = serde_json::to_string(title).expect("string serialization"),
         actor = okq_actor()
     )
 }
@@ -174,16 +165,14 @@ pub fn seed_adr(date: &str) -> String {
     )
 }
 
-/// The root `index.md` — carries `okf_version` (OKF §12) and a short listing.
-pub fn root_index(name: &str) -> String {
+pub const VERSION_HEADER: &str = "---\nokf_version: \"0.3\"\n---\n\n";
+
+/// The root index carries the version declaration for new bundles.
+pub fn root_index(name: &str, header: &str) -> String {
     format!(
-        "---\n\
-         okf_version: \"0.2\"\n\
-         ---\n\
+        "{header}# {name}\n\
          \n\
-         # {name}\n\
-         \n\
-         An [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)\n\
+         An [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format)\n\
          (OKF) bundle — Markdown + YAML frontmatter, one concept per file. Query it with okq:\n\
          \n\
          {indent_cmds}\n\
@@ -223,7 +212,7 @@ pub fn okq_block() -> String {
         "{README_BEGIN}\n\
          ## Knowledge base\n\
          \n\
-         This directory is an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)\n\
+         This directory is an [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format)\n\
          (OKF) bundle. Explore it with [okq](https://github.com/mikevalstar/okq):\n\
          \n\
          \x20\x20\x20\x20okq search \"<topic>\"     # ranked full-text\n\
@@ -237,7 +226,8 @@ pub fn okq_block() -> String {
 /// A base README for a bundle that has none.
 pub fn base_readme(name: &str) -> String {
     format!(
-        "---\ntype: readme\ntitle: {name}\n---\n\n# {name}\n\n{}\n",
+        "---\ntype: readme\ntitle: {}\n---\n\n# {name}\n\n{}\n",
+        serde_json::to_string(name).expect("string serialization"),
         okq_block()
     )
 }

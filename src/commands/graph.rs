@@ -119,7 +119,7 @@ pub fn neighbors(
 ) -> Result<GraphListOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
     let id = require_concept(&corpus, &args.concept)?;
-    let graph = Graph::build(corpus.bundle(), corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
     let reached = graph.neighbors(
         &id,
         args.depth,
@@ -130,7 +130,7 @@ pub fn neighbors(
         schema: "okq.neighbors/v1",
         concept: id.to_string(),
         count: reached.len(),
-        results: reached.iter().map(|r| node(corpus.bundle(), r)).collect(),
+        results: reached.iter().map(|r| node(&corpus, r)).collect(),
     })
 }
 
@@ -142,13 +142,13 @@ pub fn backlinks(
 ) -> Result<GraphListOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
     let id = require_concept(&corpus, &args.concept)?;
-    let graph = Graph::build(corpus.bundle(), corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
     let reached = graph.neighbors(&id, 1, Direction::In, &EdgeFilter::new(&args.edge));
     Ok(GraphListOutput {
         schema: "okq.backlinks/v1",
         concept: id.to_string(),
         count: reached.len(),
-        results: reached.iter().map(|r| node(corpus.bundle(), r)).collect(),
+        results: reached.iter().map(|r| node(&corpus, r)).collect(),
     })
 }
 
@@ -157,7 +157,7 @@ pub fn path(bundle_dir: &Path, args: &PathArgs, no_ignore: bool) -> Result<PathO
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
     let from = require_concept(&corpus, &args.from)?;
     let to = require_concept(&corpus, &args.to)?;
-    let graph = Graph::build(corpus.bundle(), corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
     let found = graph.shortest_path(&from, &to, args.undirected, &EdgeFilter::new(&args.edge));
 
     let (found_flag, steps) = match found {
@@ -167,7 +167,7 @@ pub fn path(bundle_dir: &Path, args: &PathArgs, no_ignore: bool) -> Result<PathO
     let path: Vec<PathNode> = steps
         .iter()
         .map(|s| PathNode {
-            concept: record(corpus.bundle(), &s.id),
+            concept: record(&corpus, &s.id),
             edge: s.edge.clone(),
         })
         .collect();
@@ -188,12 +188,12 @@ pub fn orphans(
     no_ignore: bool,
 ) -> Result<OrphansOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
-    let graph = Graph::build(corpus.bundle(), corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
     let results: Vec<ConceptRecord> = graph
-        .orphans(corpus.bundle(), corpus.hidden())
+        .orphan_ids(corpus.concepts())
         .iter()
         .filter_map(|id| corpus.get(id))
-        .map(|c| ConceptRecord::from_concept(corpus.bundle(), c, okf::Date::today_utc()))
+        .map(|c| ConceptRecord::from_concept(corpus.bundle(), c, okf::DateTime::now_utc()))
         .collect();
     Ok(OrphansOutput {
         schema: "okq.orphans/v1",
@@ -211,7 +211,7 @@ pub fn deadlinks(
     no_ignore: bool,
 ) -> Result<DeadlinksOutput, AppError> {
     let corpus = Corpus::load(bundle_dir, no_ignore)?;
-    let graph = Graph::build(corpus.bundle(), corpus.hidden());
+    let graph = Graph::for_corpus(&corpus);
 
     let (want_broken, want_phantom) = if args.phantoms_only {
         (false, true)
@@ -229,7 +229,7 @@ pub fn deadlinks(
             DeadClass::Phantom => want_phantom,
         })
         .map(|d| {
-            let (source_path, line) = source_location(corpus.bundle(), &d.source, &d.raw);
+            let (source_path, line) = source_location(&corpus, &d.source, &d.raw);
             DeadLinkRecord {
                 source_id: d.source.to_string(),
                 source_path,
@@ -261,10 +261,10 @@ fn direction(arg: DirectionArg) -> Direction {
     }
 }
 
-fn record(bundle: &Bundle, id: &ConceptId) -> ConceptRecord {
+fn record(bundle: &Corpus, id: &ConceptId) -> ConceptRecord {
     bundle
         .get(id)
-        .map(|c| ConceptRecord::from_concept(bundle, c, okf::Date::today_utc()))
+        .map(|c| ConceptRecord::from_concept(bundle.bundle(), c, okf::DateTime::now_utc()))
         .unwrap_or_else(|| ConceptRecord {
             id: id.to_string(),
             type_: None,
@@ -277,7 +277,7 @@ fn record(bundle: &Bundle, id: &ConceptId) -> ConceptRecord {
         })
 }
 
-fn node(bundle: &Bundle, r: &Reached) -> GraphNode {
+fn node(bundle: &Corpus, r: &Reached) -> GraphNode {
     GraphNode {
         concept: record(bundle, &r.id),
         edge: r.kind.clone(),
@@ -295,11 +295,11 @@ fn rel_path(bundle: &Bundle, path: &Path) -> String {
 
 /// The source's relative path and the 1-based line where `raw` appears (the
 /// whole file is scanned so frontmatter relations and body links both resolve).
-fn source_location(bundle: &Bundle, source: &ConceptId, raw: &str) -> (String, usize) {
+fn source_location(bundle: &Corpus, source: &ConceptId, raw: &str) -> (String, usize) {
     let Some(concept) = bundle.get(source) else {
         return (source.to_string(), 1);
     };
-    let path = rel_path(bundle, &concept.path);
+    let path = rel_path(bundle.bundle(), &concept.path);
     let line = std::fs::read_to_string(&concept.path)
         .ok()
         .and_then(|text| text.lines().position(|l| l.contains(raw)).map(|i| i + 1))

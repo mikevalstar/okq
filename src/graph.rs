@@ -9,7 +9,28 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use okf::{Bundle, ConceptId, Value};
+use crate::view::Corpus;
+use okf::{Bundle, Concept, ConceptId, Value};
+
+/// The upstream graph omits untyped notes, even in legacy bundles.
+struct GraphInput<'a> {
+    bundle: &'a Bundle,
+    untyped: &'a BTreeMap<ConceptId, Concept>,
+}
+
+impl GraphInput<'_> {
+    fn concepts(&self) -> impl Iterator<Item = &Concept> {
+        self.bundle.concepts().iter().chain(self.untyped.values())
+    }
+
+    fn get(&self, id: &ConceptId) -> Option<&Concept> {
+        self.bundle.get(id).or_else(|| self.untyped.get(id))
+    }
+
+    fn contains(&self, id: &ConceptId) -> bool {
+        self.get(id).is_some()
+    }
+}
 
 /// Frontmatter keys treated as typed relation edges (graph.md). Inline links use
 /// the synthetic kind [`LINK_KIND`].
@@ -134,6 +155,26 @@ impl Graph {
     /// concepts: hidden concepts contribute no edges, and a link *into* a hidden
     /// concept becomes a dead link (it now points at nothing in the bundle).
     pub fn build(bundle: &Bundle, hidden: &HashSet<ConceptId>) -> Self {
+        Self::build_from(
+            &GraphInput {
+                bundle,
+                untyped: &BTreeMap::new(),
+            },
+            hidden,
+        )
+    }
+
+    pub(crate) fn for_corpus(corpus: &Corpus) -> Self {
+        Self::build_from(
+            &GraphInput {
+                bundle: corpus.bundle(),
+                untyped: &corpus.untyped,
+            },
+            corpus.hidden(),
+        )
+    }
+
+    fn build_from(bundle: &GraphInput<'_>, hidden: &HashSet<ConceptId>) -> Self {
         let mut out: HashMap<ConceptId, Vec<HalfEdge>> = HashMap::new();
         let mut inn: HashMap<ConceptId, Vec<HalfEdge>> = HashMap::new();
         let mut dead: Vec<DeadLink> = Vec::new();
@@ -157,29 +198,45 @@ impl Graph {
             // out of scope; re-resolving `raw` ourselves filters those out,
             // matching how frontmatter relations are treated. A link to a hidden
             // concept is dead too — `.okqignore` removed it from the bundle.
-            for link in bundle.links_from(&c.id) {
-                if link.exists && !hidden.contains(&link.target) {
-                    push_edge(&mut out, &mut inn, &c.id, &link.target, LINK_KIND);
-                    // The file is there, but a `#fragment` naming no heading in
-                    // it is still a broken link — the same miss `validate` warns on.
-                    if let Some((_, anchor)) = link.raw.split_once('#')
-                        && let Some(target) = bundle.get(&link.target)
+            let links = c.document.links();
+            let resolved = bundle
+                .bundle
+                .links_from(&c.id)
+                .iter()
+                .map(|link| (&link.raw, link.target.clone(), link.resolution));
+            let extra = bundle
+                .untyped
+                .contains_key(&c.id)
+                .then_some(&links)
+                .into_iter()
+                .flatten()
+                .filter_map(|link| {
+                    let (id, resolution) = bundle.bundle.link_target(&c.id, link)?;
+                    Some((&link.target, id, resolution))
+                });
+            for (raw, target_id, resolution) in resolved.chain(extra) {
+                if let Some(target) = bundle
+                    .get(&target_id)
+                    .filter(|_| !hidden.contains(&target_id))
+                {
+                    push_edge(&mut out, &mut inn, &c.id, &target_id, LINK_KIND);
+                    if let Some((_, anchor)) = raw.split_once('#')
                         && !anchor_matches(&target.document.body, anchor)
                     {
                         dead.push(DeadLink {
                             source: c.id.clone(),
-                            raw: link.raw.clone(),
+                            raw: raw.clone(),
                             kind: LINK_KIND.to_string(),
                             class: DeadClass::Broken,
                         });
                     }
-                } else if resolve_relative(&c.id, &link.raw).is_some() {
+                } else if (resolution != okf::LinkTarget::File || hidden.contains(&target_id))
+                    && resolve_relative(&c.id, raw).is_some()
+                {
                     dead.push(DeadLink {
                         source: c.id.clone(),
-                        raw: link.raw.clone(),
+                        raw: raw.clone(),
                         kind: LINK_KIND.to_string(),
-                        // An explicit CommonMark link to a missing file is broken,
-                        // not a phantom (that concept is bare-name wikilinks only).
                         class: DeadClass::Broken,
                     });
                 }
@@ -187,7 +244,7 @@ impl Graph {
 
             // Same-document `#anchor` links aren't edges (okf drops them from
             // `links_from`), but one that names no heading here is still broken.
-            for link in c.document.links() {
+            for link in links {
                 if link.kind == okf::LinkKind::Anchor
                     && !anchor_matches(&c.document.body, link.target.trim_start_matches('#'))
                 {
@@ -200,7 +257,54 @@ impl Graph {
                 }
             }
 
-            // Frontmatter relations (resolved here; okf doesn't graph these).
+            // OKF §6.4. Use upstream resolution, including the legacy root
+            // fallback. Normalize indexed source names for stable --edge filters.
+            let edges = bundle.bundle.path_edges_from(&c.id);
+            let mut resolved = HashSet::new();
+            for edge in edges {
+                resolved.insert(edge.field.as_str());
+                let kind = path_kind(&edge.field);
+                if hidden.contains(&edge.target) {
+                    dead.push(DeadLink {
+                        source: c.id.clone(),
+                        raw: edge.raw.clone(),
+                        kind: kind.into(),
+                        class: DeadClass::Broken,
+                    });
+                } else {
+                    push_edge(&mut out, &mut inn, &c.id, &edge.target, kind);
+                }
+            }
+            // A path to an asset or an external resource is valid. Only an
+            // unresolved local path is broken. Legacy notes can also be targets.
+            for (field, raw) in c.document.frontmatter.path_fields() {
+                if resolved.contains(field.as_str()) {
+                    continue;
+                }
+                let kind = path_kind(&field);
+                let resolution = bundle.bundle.resolve_path(&c.id, &raw);
+                if let Some(path) = resolution.path()
+                    && path.extension().is_some_and(|ext| ext == "md")
+                    && let Ok(id) = ConceptId::from_path(bundle.bundle.root(), path)
+                    && bundle.contains(&id)
+                    && id != c.id
+                {
+                    if !hidden.contains(&id) {
+                        push_edge(&mut out, &mut inn, &c.id, &id, kind);
+                        continue;
+                    }
+                } else if resolution != okf::PathResolution::Missing {
+                    continue;
+                }
+                dead.push(DeadLink {
+                    source: c.id.clone(),
+                    raw,
+                    kind: kind.into(),
+                    class: DeadClass::Broken,
+                });
+            }
+
+            // Bundle-specific relations remain available alongside OKF fields.
             for key in RELATION_KEYS {
                 for value in relation_values(&c.document.frontmatter, key) {
                     match resolve_relative(&c.id, &value) {
@@ -363,11 +467,15 @@ impl Graph {
     /// Concepts with no inbound edges, in id order. Hidden (`.okqignore`)
     /// concepts are not candidates — they aren't in the bundle.
     pub fn orphans(&self, bundle: &Bundle, hidden: &HashSet<ConceptId>) -> Vec<ConceptId> {
-        let mut ids: Vec<ConceptId> = bundle
-            .concepts()
-            .iter()
+        self.orphan_ids(bundle.concepts().iter().filter(|c| !hidden.contains(&c.id)))
+    }
+
+    pub(crate) fn orphan_ids<'a>(
+        &self,
+        concepts: impl Iterator<Item = &'a Concept>,
+    ) -> Vec<ConceptId> {
+        let mut ids: Vec<ConceptId> = concepts
             .map(|c| c.id.clone())
-            .filter(|id| !hidden.contains(id))
             .filter(|id| self.inn.get(id).map(Vec::is_empty).unwrap_or(true))
             .collect();
         ids.sort();
@@ -420,6 +528,14 @@ impl Graph {
     /// Number of outbound edges from a concept.
     pub fn out_degree(&self, id: &ConceptId) -> usize {
         self.out.get(id).map(Vec::len).unwrap_or(0)
+    }
+}
+
+fn path_kind(field: &str) -> &str {
+    if field.starts_with("sources[") {
+        "sources[].resource"
+    } else {
+        field
     }
 }
 
@@ -513,7 +629,10 @@ enum WikiResolution {
 
 /// Bare concept name (lowercased) → the visible concepts with that name, sorted.
 /// Lets `[[Users]]` find `tables/users` the way Obsidian resolves by note name.
-fn name_index(bundle: &Bundle, hidden: &HashSet<ConceptId>) -> HashMap<String, Vec<ConceptId>> {
+fn name_index(
+    bundle: &GraphInput<'_>,
+    hidden: &HashSet<ConceptId>,
+) -> HashMap<String, Vec<ConceptId>> {
     let mut map: HashMap<String, Vec<ConceptId>> = HashMap::new();
     for c in bundle.concepts() {
         if hidden.contains(&c.id) {
@@ -533,7 +652,10 @@ fn name_index(bundle: &Bundle, hidden: &HashSet<ConceptId>) -> HashMap<String, V
 /// Lets `[[Hooman]]` resolve to a note whose frontmatter says `aliases: [Hooman]`
 /// (ADR-0011). Consulted only after the name index misses, so a real filename
 /// always wins over an alias.
-fn alias_index(bundle: &Bundle, hidden: &HashSet<ConceptId>) -> HashMap<String, Vec<ConceptId>> {
+fn alias_index(
+    bundle: &GraphInput<'_>,
+    hidden: &HashSet<ConceptId>,
+) -> HashMap<String, Vec<ConceptId>> {
     let mut map: HashMap<String, Vec<ConceptId>> = HashMap::new();
     for c in bundle.concepts() {
         if hidden.contains(&c.id) {
@@ -562,7 +684,7 @@ fn alias_index(bundle: &Bundle, hidden: &HashSet<ConceptId>) -> HashMap<String, 
 fn resolve_wikilink(
     source: &ConceptId,
     target: &str,
-    bundle: &Bundle,
+    bundle: &GraphInput<'_>,
     hidden: &HashSet<ConceptId>,
     names: &HashMap<String, Vec<ConceptId>>,
     aliases: &HashMap<String, Vec<ConceptId>>,
