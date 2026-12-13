@@ -4,14 +4,14 @@ title: Feature name (often a command, e.g. "okq search")
 description: Template for a feature spec. Copy it to start a new one.
 status: draft # draft | accepted | active | deprecated
 created: 2026-06-26
-updated: 2026-06-26
+updated: 2026-12-13
 tags: []
-generated: { by: human:mikevalstar, at: 2026-09-05T14:30:11-04:00 }   # when copying: you (or an agent, e.g. okq/0.10.0) and now
-# Trust & lifecycle (OKF v0.2, §5.2–§5.5) — all optional; absence means
-# `status: stable`, trust tier `unverified`, never stale. Fill `verified` in when
-# a person has actually reviewed this; `okq find --trust human-reviewed` reads it.
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }   # when copying: you (or an agent, e.g. okq/0.10.0) and now
+# Trust & lifecycle (OKF v0.3, §5.2–§5.5) — all optional; absence means
+# `status: stable`, trust tier `unverified`, no review deadline. Fill `verified` in when
+# someone confirms the current text. Keep older reviews as history.
 # verified: [{ by: human:<reviewer>, at: <YYYY-MM-DDThh:mm:ssZ> }]
-# stale_after: <YYYY-MM-DD>   # when this stops being safe to trust
+# stale_after: <YYYY-MM-DD>   # when the next review is due (midnight UTC)
 milestone: null # optional, historical; milestones are retired — releases live in CHANGELOG.md
 command: null # the CLI command this spec defines, e.g. "okq search", or null
 related: [] # paths to related docs

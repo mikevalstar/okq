@@ -4,9 +4,9 @@ title: okq init & new — scaffold and author OKF bundles
 description: okq init creates a conformant bundle and okq new adds a concept from an embedded template.
 status: active # draft | accepted | active | deprecated
 created: 2026-06-26
-updated: 2026-06-26
+updated: 2026-12-13
 tags: [cli, init, new, scaffold, authoring, okf, templates]
-generated: { by: human:mikevalstar, at: 2026-09-05T14:30:11-04:00 }
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 milestone: M3.5
 command: "okq init | okq new"
 related: ["get.md", "stats.md", "../adrs/0001-documentation-first-okf-shaped.md", "../adrs/0004-exit-code-taxonomy.md", "../guides/design-overview.md"]
@@ -16,7 +16,7 @@ related: ["get.md", "stats.md", "../adrs/0001-documentation-first-okf-shaped.md"
 
 ## Summary
 
-`okq init` scaffolds a minimal, **OKF v0.2-conformant** bundle in a directory;
+`okq init` scaffolds a minimal, **OKF v0.3-conformant** bundle in a directory;
 `okq new <type> [title]` adds one concept from an embedded template with
 frontmatter pre-filled. Together they close the loop — okq can now *create* the
 bundles it queries — and they lower the adoption barrier by answering "what does
@@ -26,7 +26,7 @@ a conformant bundle even look like?" in one command.
 
 Querying is the point, but a bundle has to exist first, and the chicken-and-egg of
 "how do I lay one out conformantly?" is a real adoption barrier (PLAN.md §5). `init`
-gets a repo from zero to a queryable, [OKF-conformant](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)
+gets a repo from zero to a queryable, [OKF-conformant](https://github.com/open-knowledge-format/open-knowledge-format)
 skeleton; `new` makes adding the next doc a one-liner instead of a copy-paste of
 remembered frontmatter. The same tool that scaffolds also searches and
 navigates — that integration is okq's angle (not novelty).
@@ -50,7 +50,7 @@ Scaffolds into `--bundle <dir>` (default: cwd), creating only absent files:
 ```
 <bundle>/
 ├── README.md          # base README, or okq section injected into an existing one
-├── index.md           # root listing + `okf_version: "0.2"` (OKF §8/§12)
+├── index.md           # root listing + `okf_version: "0.3"` (OKF §8/§12)
 ├── adrs/
 │   ├── index.md        # "Architecture Decision Records" directory listing
 │   └── 0001-record-architecture-decisions.md   # canonical seed ADR
@@ -67,8 +67,8 @@ while no index listed them.
 
 Each piece earns its place:
 - **`adrs/` and `features/`** — the two folders, plus the README handling below.
-- **Root `index.md`** carries `okf_version: "0.2"` (the spec's bundle-version
-  marker, §12) and doubles as the root directory listing (§8).
+- **Root `index.md`** carries `okf_version: "0.3"` (the spec's bundle-version
+  marker, §12) and doubles as the root directory listing (§8). Existing declarations are preserved. If adding a version would hide notes or break paths, use [migrate](migrate.md) to review the bundle first.
 - **Per-folder `index.md`** are real OKF directory listings — and keep the dirs
   non-empty so git tracks them.
 - **Seed `adrs/0001-record-architecture-decisions.md`** — Michael Nygard's
@@ -120,7 +120,7 @@ okq new adr                              # title omitted -> prompts? no — see 
 - **Placement & naming:** `adr` → `adrs/NNNN-<slug>.md`, **auto-numbered** from the
   existing highest ADR; `feature` → `features/<slug>.md`. `<slug>` is the slugified
   title.
-- **Frontmatter pre-filled** to OKF v0.2 conventions: `type`, `title`,
+- **Frontmatter pre-filled** to OKF v0.3 conventions: `type`, `title`,
   `description` (placeholder), `tags: []`, `status: draft`, and
   `generated: { by: okq/<version>, at: <today> }` — the §7 agent form, recording
   okq honestly as the writer of the stub. The v0.1 `timestamp` key is **not**
@@ -194,5 +194,5 @@ creating only what's missing and refreshing the README block.
 
 - [ADR-0001](../adrs/0001-documentation-first-okf-shaped.md) — our own OKF-shaped docs tree, the dogfood model for what `init` produces
 - [get](get.md) / [stats](stats.md) — what a scaffolded bundle is immediately queryable with
-- [OKF spec](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) — the conformance target for layout, frontmatter, and reserved files
+- [OKF spec](https://github.com/open-knowledge-format/open-knowledge-format) — the conformance target for layout, frontmatter, and reserved files
 - [PLAN.md](../guides/design-overview.md) — §5 `init`/`new`, §7 M3.5, §8 template-override & index.md open questions

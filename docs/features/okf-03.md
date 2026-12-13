@@ -4,6 +4,7 @@ title: OKF 0.3 compatibility
 status: active
 description: Interpret trust, freshness, path fields and version declarations consistently across okq.
 tags: [okf, graph, trust]
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 ---
 
 # OKF 0.3 compatibility

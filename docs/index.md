@@ -1,11 +1,11 @@
 ---
-okf_version: "0.2"
+okf_version: "0.3"
 ---
 
 # okq documentation bundle
 
-An [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)
-(OKF) v0.1 bundle — Markdown + YAML frontmatter, one concept per file,
+An [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format)
+(OKF) v0.3 bundle — Markdown + YAML frontmatter, one concept per file,
 cross-linked into a knowledge graph. It holds the design of
 [okq](https://github.com/mikevalstar/okq): architecture decisions under
 `adrs/` and feature specs under `features/` (with contributor templates in

@@ -11,6 +11,20 @@ attaches prebuilt binaries to the GitHub Release.
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-13
+
+### Added
+
+- `okq migrate` previews an OKF 0.3 upgrade. `--json` provides per-file
+  instructions for agents, `--write` applies safe changes and `--check`
+  reports pending migrations. Manual decisions defer the version change.
+- Bundle commands give a one-line stderr hint for older or unversioned
+  bundles. Set `OKQ_NO_VERSION_WARNING=1` to silence it.
+
+### Changed
+
+- Migrated the project documentation bundle to OKF 0.3 using `okq migrate`.
+
 ## [0.11.0] — 2026-12-13
 
 ### Added
@@ -509,7 +523,8 @@ dogfooded against this repo's own `docs/` bundle.
   taxonomy ([ADR-0004](docs/adrs/0004-exit-code-taxonomy.md)), and token-frugal
   `path:line` output.
 
-[Unreleased]: https://github.com/mikevalstar/okq/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/mikevalstar/okq/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/mikevalstar/okq/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/mikevalstar/okq/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mikevalstar/okq/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/mikevalstar/okq/compare/v0.9.0...v0.9.1

@@ -1,11 +1,11 @@
 ---
 type: feature
 title: okq spec
-description: Print the OKF specification this build implements — the exact upstream v0.2 text, embedded in the binary.
+description: Print the OKF specification this build implements — the exact upstream v0.3 or v0.2 text, embedded in the binary.
 tags: [okf, spec, reference]
 status: active
 command: okq spec
-generated: { by: human:mikevalstar, at: 2026-08-08T12:45:25-04:00 }
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 verified: { by: human:mikevalstar, at: 2026-08-08T12:45:25-04:00 }
 related:
   - ../adrs/0015-embed-the-okf-spec-text-in-the-binary.md
@@ -48,7 +48,7 @@ targets" ([ADR-0015](../adrs/0015-embed-the-okf-spec-text-in-the-binary.md)).
 
 ## Behavior
 
-- **Invocation** — `okq spec [--section <HEADING>] [--json]`. Needs no bundle;
+- **Invocation** — `okq spec [--okf-version 0.2|0.3] [--section <HEADING>] [--json]`. Needs no bundle;
   works in an empty directory. Never prompts.
 - **Output** — stdout is the exact spec text (or the one section), with no
   added header or footer, so `okq spec > SPEC.md` reproduces the upstream file.
@@ -63,7 +63,7 @@ targets" ([ADR-0015](../adrs/0015-embed-the-okf-spec-text-in-the-binary.md)).
       comparing against the same `include_str!`).
 - [x] `--section` selects by heading text or slug and stops at the next
       sibling-or-shallower heading; misses exit `5`.
-- [x] `--json` carries `okf_version: "0.2"`, provenance, and license; the
+- [x] `--json` carries the selected version (default `0.3`), provenance, and license, and the
       envelope is in `okq schema spec`.
 - [x] Works with no bundle present.
 

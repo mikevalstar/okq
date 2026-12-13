@@ -1,0 +1,48 @@
+---
+source: tests/help.rs
+expression: "help(&[\"migrate\", \"--help\"])"
+---
+Plan an OKF 0.3 migration and show what still needs review
+
+Usage: okq migrate [OPTIONS]
+
+Options:
+      --bundle <DIR>
+          Bundle directory to query [default: current directory]
+
+      --to <TO>
+          Target OKF version (currently 0.3)
+
+      --dry-run
+          Preview changes without editing files (default)
+
+      --json
+          Emit machine-readable JSON on stdout instead of human-readable text
+
+      --no-color
+          Disable colored output (also honors NO_COLOR)
+
+      --write
+          Apply safe path edits, then declare 0.3 if no blockers remain
+
+      --check
+          Exit 3 when migration is still needed. Never write
+
+      --no-ignore
+          Ignore all .okqignore files; query the full tree, nothing excluded
+
+      --allow-untyped
+          Accept that untyped Markdown will disappear from 0.3 query results
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  okq migrate --to 0.3 --dry-run
+  okq --bundle docs migrate --json
+  okq migrate --write
+  okq migrate --check
+
+Review manual findings before changing the version. Keep earlier verification
+events as history. Never invent a reviewer, timestamp or document type.
+Read the changes offline with `okq spec --section 13-1-breaking-changes`.

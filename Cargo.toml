@@ -1,6 +1,6 @@
 [package]
 name = "okq"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.90"
 description = "A fast, deterministic CLI for searching and navigating Open Knowledge Format (OKF) document bundles — for humans and AI agents."
@@ -54,9 +54,10 @@ tantivy = "0.27.0"
 # Only used by `okq skills install --from-repo` (the sole network path, ADR-0007).
 # rustls/webpki-roots TLS — no system OpenSSL, so the release matrix stays clean.
 ureq = "3.6.0"
+# Atomic per-file replacements in okq migrate --write.
+tempfile = "3.27.0"
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
 insta = { version = "1.49.0", features = ["json"] }
 predicates = "3.1.4"
-tempfile = "3.27.0"

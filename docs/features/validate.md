@@ -4,9 +4,9 @@ title: okq validate (alias doctor)
 description: Report what breaks OKF conformance or stops okq from using a doc, with file, reason and severity.
 status: active # draft | accepted | active | deprecated
 created: 2026-06-27
-updated: 2026-09-05
+updated: 2026-12-13
 tags: [cli, health, conformance, validate, ci]
-generated: { by: human:mikevalstar, at: 2026-09-05T14:30:11-04:00 }
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 milestone: null # milestones retired — see CHANGELOG.md
 command: okq validate
 related:
@@ -40,10 +40,9 @@ today. `validate` surfaces it — and resolves the open question already recorde
 [find.md](./find.md) ("malformed docs are skipped; whether/how to surface them is
 an open question").
 
-It's also cheap and honest to build: the upstream `okf` crate already ships
-`validate_bundle_at()`, which returns a `Report` of severity-tagged diagnostics
-(unparseable docs and missing `type` as errors; missing recommended fields, bad
-timestamps, malformed `index.md`/`log.md` as warnings; unresolved links as info).
+The upstream `okf-validator` library returns severity-tagged diagnostics
+through `validate_bundle_at_instant()`. In OKF 0.3, missing `type` generates
+a warning. For older and unversioned bundles okq preserves the legacy error.
 `okq validate` wraps that in okq's envelope, `--json`, and exit-code contract.
 
 okf 0.2.7 widened the report considerably: most of what [`lint`](./lint.md) used
@@ -60,11 +59,10 @@ opinion about authoring hygiene. okf just moved where the line falls.
 
 - Run okf's bundle validation and present every diagnostic with **severity**
   (error / warning / info), **path**, and **message**.
-- Conformance errors: unparseable frontmatter, missing required `type`.
-- Warnings: missing recommended fields (`title`, `description`, `timestamp`),
-  non-ISO-8601 `timestamp`, reserved-file structure issues (`index.md` carrying
-  frontmatter, root `index.md` declaring more than `okf_version`, bad `log.md`
-  dates), and **concept-id portability** — a file name outside
+- Conformance errors: unparseable frontmatter or invalid reserved files.
+- Warnings include missing recommended fields (`title`, `description`,
+  `generated`), malformed timestamps, and **concept-id portability** — a
+  file name outside
   `[A-Za-z0-9_][A-Za-z0-9_.-]*` (spaces, emoji, `:`) loads fine and the bundle
   stays conformant, but it needs `<…>` or percent-encoding to link and may not
   survive every filesystem. From upstream okf 0.2
@@ -111,8 +109,8 @@ okq --bundle docs validate --json
   open questions.
 - `--severity <error|warning|info>` sets the minimum severity shown (default:
   show all, or at least warning+error — see open questions).
-- `--today <YYYY-MM-DD>` evaluates `stale_after` against a fixed date instead of
-  the system clock. Without it, staleness is checked against today; a malformed
+- `--today <YYYY-MM-DD>` evaluates `stale_after` at midnight UTC on a fixed date.
+  Without it, staleness is checked against the current instant; a malformed
   value is a usage error (exit 2).
 - Honors `--bundle`, `--no-ignore`, `--json`. Ignored files are not validated
   unless `--no-ignore`.

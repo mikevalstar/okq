@@ -2,16 +2,16 @@
 type: readme
 title: okq documentation
 description: How this repo's documentation-first, OKF-shaped docs tree is organised, and the frontmatter and conventions every doc follows.
-generated: { by: human:mikevalstar, at: 2026-10-31T17:32:17Z }
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 ---
 
 # Documentation
 
 This project is **documentation-first**: decisions, features, and workflows are written here before (or alongside) the code that implements them.
 
-It is also, deliberately, **dogfooding**. `okq` is a query and navigation tool for [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) (OKF) bundles — collections of Markdown files with YAML frontmatter, cross-linked into a knowledge graph. This `docs/` tree is intentionally OKF-*shaped*: one concept per file, frontmatter on every doc, cross-links between them. That means `okq` is run against its own documentation as a real test corpus ([ADR-0005](adrs/0005-dogfood-okq-for-docs.md)). We eat our own dog food.
+It is also, deliberately, **dogfooding**. `okq` is a query and navigation tool for [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format) (OKF) bundles — collections of Markdown files with YAML frontmatter, cross-linked into a knowledge graph. This `docs/` tree is intentionally OKF-*shaped*: one concept per file, frontmatter on every doc, cross-links between them. That means `okq` is run against its own documentation as a real test corpus ([ADR-0005](adrs/0005-dogfood-okq-for-docs.md)). We eat our own dog food.
 
-See [OKF 0.3 compatibility](features/okf-03.md) for the new consumer rules and legacy behavior.
+Use the [migration assistant](features/migrate.md) to preview an upgrade. See [OKF 0.3 compatibility](features/okf-03.md) for the new consumer rules and legacy behavior.
 
 ## Structure
 
@@ -30,7 +30,7 @@ Every doc starts with YAML frontmatter so docs can be searched, filtered, and gr
 
 ```yaml
 ---
-type: adr            # REQUIRED for OKF conformance — adr | feature | guide | workflow | …
+type: adr            # Required for inclusion in queries — adr | feature | guide | workflow | …
 title: Short human-readable title
 status: draft        # draft | accepted | active | superseded | deprecated
 created: 2026-06-26  # ISO date
@@ -42,9 +42,9 @@ related: []          # paths to related docs — these become typed graph edges
 ---
 ```
 
-`type` is the one **OKF-required** key (a bundle is conformant when every concept has a non-empty `type`); the rest are well-known OKF keys or this repo's producer extensions, which consumers preserve. Doc types add fields on top (ADRs have `supersedes`/`superseded-by`, features have `milestone`, etc.) — see each `_template.md`. The reserved `index.md` (directory listing; the root carries `okf_version`) and `log.md` are **not** concepts and carry no `type`.
+OKF 0.3 treats Markdown without a non-empty `type` as a non-concept. It stays valid in the bundle but is excluded from queries. Other keys include standard fields and repository extensions. Doc types add fields on top (ADRs have `supersedes`/`superseded-by`, features have `milestone`, etc.) — see each `_template.md`. The reserved `index.md` (directory listing; the root carries `okf_version`) and `log.md` are **not** concepts and carry no `type`.
 
-The frontmatter here is kept compatible with [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) so this tree stays a valid query target. Where OKF and this repo's needs diverge, the divergence is itself an ADR. The one divergence today is `status`: ours tracks the decision process, not OKF's draft/stable/deprecated lifecycle ([ADR-0017](adrs/0017-keep-process-status-values.md)), so `okq validate` warns on it by design.
+The frontmatter here is kept compatible with [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format) so this tree stays a valid query target. Where OKF and this repo's needs diverge, the divergence is itself an ADR. The one divergence today is `status`: ours tracks the decision process, not OKF's draft/stable/deprecated lifecycle ([ADR-0017](adrs/0017-keep-process-status-values.md)), so `okq validate` warns on it by design.
 
 ## Conventions
 
@@ -59,4 +59,4 @@ The frontmatter here is kept compatible with [OKF v0.2](https://github.com/Googl
 
 - [design overview](guides/design-overview.md) — the durable design picture: vision, principles, architecture, and where everything is tracked now.
 - [CHANGELOG.md](../CHANGELOG.md) — release history.
-- [OKF specification](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) — the canonical format this project targets and this docs tree conforms to.
+- [OKF specification](https://github.com/open-knowledge-format/open-knowledge-format) — the canonical format this project targets and this docs tree conforms to.

@@ -130,6 +130,7 @@ Then invoke one with `/okq-explore`, `/okq-write-okf`, or `/okq-maintain`; `okq-
 | `okq validate` | Check OKF conformance; report unparseable/untyped/malformed docs, dead links, and staleness (alias `doctor`, `--check` for CI, `--today` for reproducible staleness). |
 | `okq lint` | Authoring hygiene beyond conformance: 13 coded rules (`--rule`/`--ignore`, `--check` for CI). Never affects conformance. |
 | `okq schema [<cmd>]` | JSON Schema for a command's `--json` output. |
+| `okq migrate` | Preview an OKF 0.3 migration, apply safe edits with `--write`, or get file-by-file agent instructions with `--json`. |
 | `okq spec` | Print the OKF specification this build implements (v0.3 by default, `--okf-version 0.2` for the previous edition; `--section` for one heading). |
 | `okq init` | Scaffold a new bundle: `adrs/` + `features/`, a seed ADR, a README. |
 | `okq new <type> [title]` | Add one concept from a template (`adr` numbers itself, `feature` slugifies). |
@@ -147,6 +148,38 @@ okq index                      # refresh the index.md directory listings
 ```
 
 `init` is non-destructive: it creates only the files that are missing, and adds its section to an existing README between markers rather than overwriting it. `index` is the maintenance counterpart — re-run it after adding docs to keep each directory's `index.md` listing current; it rewrites only a fenced block, leaving your prose intact.
+
+## Migrating a bundle to OKF 0.3
+
+Older and unversioned bundles get a short warning on stderr. Set
+`OKQ_NO_VERSION_WARNING=1` to silence it, for example when querying a plain
+Markdown vault. The warning leaves stdout and exit codes unchanged.
+
+```sh
+okq --bundle docs migrate                 # preview only
+okq --bundle docs migrate --json          # hand off to an agent
+okq --bundle docs migrate --write         # apply safe changes
+okq --bundle docs migrate --check         # exit 3 until on 0.3
+```
+
+The assistant anchors paths that depend on legacy root resolution. It checks
+the parsed result before replacing a file. Each file is replaced individually,
+so a partial migration can be reviewed and resumed. Keep your changes under
+version control. The version marker in the root `index.md` is written last.
+
+For an agent, use this prompt with the bundle path:
+
+> Run `okq migrate --json` on this bundle. Read the files named in manual tasks.
+> Preserve existing sources, extension keys and historical reviews. Ask me if
+> the evidence does not establish an author, date or intended document type.
+> Use `--write` for planned changes. Review the diff, rerun the preview and
+> report any remaining decisions. Finish with `migrate --check`,
+> `validate --check` and `deadlinks --check` on the same bundle.
+
+Untyped Markdown disappears from 0.3 queries. Use `--allow-untyped` only if
+all remaining untyped files should be excluded. The assistant respects
+`.okqignore`. Use `--no-ignore` to include the full tree. See
+[the migration contract](docs/features/migrate.md) and `okq schema migrate`.
 
 ## Ignoring files
 

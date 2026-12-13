@@ -328,6 +328,10 @@ pub enum Command {
     #[command(after_help = LINT_EXAMPLES, after_long_help = LINT_EXAMPLES)]
     Lint(LintArgs),
 
+    /// Plan an OKF 0.3 migration and show what still needs review.
+    #[command(after_help = MIGRATE_EXAMPLES, after_long_help = MIGRATE_EXAMPLES)]
+    Migrate(MigrateArgs),
+
     /// Print the JSON Schema for a command's --json output (the agent contract).
     #[command(after_help = SCHEMA_EXAMPLES, after_long_help = SCHEMA_EXAMPLES)]
     Schema(SchemaArgs),
@@ -666,4 +670,34 @@ pub struct SearchArgs {
     /// Build a transient in-memory index for this run; write nothing to disk.
     #[arg(long)]
     pub ephemeral: bool,
+}
+
+const MIGRATE_EXAMPLES: &str = "Examples:
+  okq migrate --to 0.3 --dry-run
+  okq --bundle docs migrate --json
+  okq migrate --write
+  okq migrate --check
+
+Review manual findings before changing the version. Keep earlier verification
+events as history. Never invent a reviewer, timestamp or document type.
+Read the changes offline with `okq spec --section 13-1-breaking-changes`.";
+
+/// Options for a bundle migration.
+#[derive(Args, Debug)]
+pub struct MigrateArgs {
+    /// Target OKF version (currently 0.3).
+    #[arg(long, value_parser = ["0.3"], default_value = "0.3", hide_possible_values = true, hide_default_value = true)]
+    pub to: String,
+    /// Preview changes without editing files (default).
+    #[arg(long, conflicts_with = "write")]
+    pub dry_run: bool,
+    /// Apply safe path edits, then declare 0.3 if no blockers remain.
+    #[arg(long, conflicts_with = "check")]
+    pub write: bool,
+    /// Exit 3 when migration is still needed. Never write.
+    #[arg(long)]
+    pub check: bool,
+    /// Accept that untyped Markdown will disappear from 0.3 query results.
+    #[arg(long)]
+    pub allow_untyped: bool,
 }

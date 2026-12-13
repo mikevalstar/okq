@@ -29,6 +29,17 @@ use error::{AppError, exit};
 /// that found issues — ADR-0004); errors map through [`AppError::exit_code`].
 pub fn run() -> i32 {
     let cli = Cli::parse();
+    if !matches!(
+        cli.command,
+        Command::Migrate(_)
+            | Command::Schema(_)
+            | Command::Spec(_)
+            | Command::Skills(_)
+            | Command::Init(_)
+    ) && !matches!(&cli.command, Command::New(args) if args.list)
+    {
+        commands::migrate::warn_version(&cli.bundle);
+    }
     match dispatch(&cli) {
         Ok(code) => code,
         Err(e) => {
@@ -200,6 +211,18 @@ fn dispatch(cli: &Cli) -> Result<i32, AppError> {
                 );
             }
             Ok(check_code(args.check, out.findings))
+        }
+        Command::Migrate(args) => {
+            let report = commands::migrate::run(&cli.bundle, args, cli.no_ignore)?;
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report).expect("serializable report")
+                );
+            } else {
+                report.render(&mut std::io::stdout().lock())?;
+            }
+            Ok(check_code(args.check, usize::from(!report.complete)))
         }
         Command::Schema(args) => {
             let value = commands::schema::run(args)?;

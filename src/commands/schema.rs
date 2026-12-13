@@ -8,7 +8,7 @@ use crate::error::AppError;
 
 /// The commands that produce a `--json` envelope, in stable order. `neighbors`
 /// and `backlinks` share an output type (and therefore a schema).
-pub const COMMANDS: [&str; 13] = [
+pub const COMMANDS: [&str; 14] = [
     "get",
     "find",
     "search",
@@ -20,6 +20,7 @@ pub const COMMANDS: [&str; 13] = [
     "stats",
     "validate",
     "lint",
+    "migrate",
     "index",
     "spec",
 ];
@@ -35,6 +36,7 @@ fn schema_for_command(command: &str) -> Option<serde_json::Value> {
         "deadlinks" => schema_for!(crate::commands::graph::DeadlinksOutput),
         "stats" => schema_for!(crate::commands::stats::StatsOutput),
         "validate" => schema_for!(crate::commands::validate::ValidateOutput),
+        "migrate" => schema_for!(crate::commands::migrate::Report),
         "lint" => schema_for!(crate::commands::lint::LintOutput),
         "index" => schema_for!(crate::commands::index::IndexOutput),
         "spec" => schema_for!(crate::commands::spec::SpecOutput),

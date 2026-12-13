@@ -75,3 +75,8 @@ fn examples_and_learn_more_present() {
     assert!(h.contains("okq search"));
     assert!(h.contains("--json"));
 }
+
+#[test]
+fn migrate_help() {
+    insta::assert_snapshot!("help_migrate", help(&["migrate", "--help"]));
+}

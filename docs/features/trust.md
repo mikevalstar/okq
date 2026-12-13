@@ -4,9 +4,9 @@ title: Trust & lifecycle — status, trust tier, and staleness
 description: Each concept's status, derived trust tier and staleness, with find filters for all three.
 status: active # draft | accepted | active | deprecated
 created: 2026-08-02
-updated: 2026-09-05
+updated: 2026-12-13
 tags: [trust, lifecycle, status, staleness, okf, find, get, stats, agents]
-generated: { by: human:mikevalstar, at: 2026-09-05T14:30:11-04:00 }
+generated: { by: process:codex, at: 2026-12-13T12:01:25Z }
 milestone: null
 command: null # cross-cutting: envelope fields plus filters on find
 related:
@@ -24,7 +24,7 @@ related:
 
 ## Summary
 
-Every concept okq returns carries the OKF v0.2 answer to *"should I believe
+Every concept okq returns carries the OKF v0.3 answer to *"should I believe
 this, and is it still current?"* — its lifecycle `status`, its derived **trust
 tier**, and whether it is past its `stale_after` date. `find` filters on all
 three, `get` shows the evidence behind them, and `stats` reports how the bundle
@@ -39,10 +39,9 @@ tell a human-reviewed, current runbook from a machine-generated draft that went
 stale four months ago. It would expand both, spend tokens on both, and weight
 them equally.
 
-OKF v0.2 puts that signal in frontmatter: `generated: {by, at}` records who
+OKF v0.3 puts that signal in frontmatter: `generated: {by, at}` records who
 wrote it, `verified: [{by, at}]` records who confirmed it, `status` records
-where it sits in its lifecycle, and `stale_after` records when it stops being
-safe to trust. okf 0.2 ([ADR-0013](../adrs/0013-back-to-upstream-okf.md)) parses
+where it sits in its lifecycle, and `stale_after` records when review is due. okf-core ([ADR-0013](../adrs/0013-back-to-upstream-okf.md)) parses
 all four and **derives** the trust tier from `verified`.
 
 That derivation is why this can't be `--where`: there is no `trust:` key to
@@ -90,30 +89,18 @@ one-element list. The logic belongs in one place, and okf already has it.
 | `trust` | `unverified`, `machine-confirmed`, `human-reviewed` | `unverified` | `verified[]` actors |
 | `stale` | `true` / `false` | `false` | `stale_after` vs. `--today` |
 
-The tier is derived, not stored: **any** `verified` entry by a `human:<id>`
-actor makes it `human-reviewed`; entries by non-human actors only make it
-`machine-confirmed`; no entries at all is `unverified`.
+Only complete verification events at or after `generated.at` count toward
+the tier. Without a generation time, valid reviews count regardless of age.
+One current human review yields `human-reviewed`. Other current reviews
+yield `machine-confirmed`. With no current reviews the tier is `unverified`.
+Earlier reviews remain visible in `get`.
 
 ### Timestamps okq accepts
 
-OKF v0.2 wants `generated.at`, `verified[].at`, and `stale_after` written as
-full ISO-8601 timestamps with a time of day and an explicit UTC offset
-(`2026-09-05T00:00:00Z`), and okf 0.2.7 enforces that: an `at` without an offset
-does not count as a verification event, and a bare `stale_after` date never
-reports stale.
-
-**okq reads the looser forms anyway.** The tier counts any entry that names a
-verifier — it answers *who* reviewed this, not *when*, so a missing or imprecise
-`at` does not change the answer. Staleness accepts a `stale_after` written as
-either a date or a datetime, comparing on the date part.
-
-This is deliberate ([ADR-0016](../adrs/0016-okf-workspace-split.md)). okq reads
-bundles it did not write, including ones its own releases up to 0.8 scaffolded
-with bare dates, and silently reclassifying those as `unverified` is the wrong
-failure mode for a trust signal. The imprecision is still reported —
-[`okq validate`](validate.md) flags it as V6, V7, or V11 — and `okq new` writes
-the strict form. You are told to tighten the value; the answer does not change
-underneath you in the meantime.
+OKF 0.3 accepts a date at midnight UTC or a date-time with an explicit offset.
+Compare the current instant to `stale_after`. The deadline is inclusive.
+`--today YYYY-MM-DD` fixes the comparison at midnight UTC. Malformed deadlines
+set both `stale` and `stale_after_malformed` to true and appear in `find --stale`.
 
 Actors follow the §7 convention: `human:<id>` for a person, `process:<id>` for
 an automated process, and `<producer>/<version>` for an agent or tool
@@ -137,7 +124,7 @@ okq stats                                  # distributions by tier and status
 
 `--status` and `--trust` are repeatable and OR within themselves, AND across
 flags — matching `--type`'s established behavior. `--stale` needs no argument;
-`--today <YYYY-MM-DD>` pins the evaluation date and defaults to the system date.
+`--today <YYYY-MM-DD>` pins evaluation to midnight UTC. Without it, okq uses the current instant.
 
 ### Output
 
@@ -185,7 +172,7 @@ error. There is deliberately no `--check` here; gating on trust is
 - [ ] A concept with no trust frontmatter is `stable` / `unverified` / not
       stale, and its JSON record is unchanged from before this feature.
 - [ ] A bare `verified: {by, at}` mapping is read as a one-element list (§5.2).
-- [ ] Any `human:` verifier yields `human-reviewed`; non-human verifiers only
+- [ ] Any current `human:` verifier yields `human-reviewed`; non-human verifiers only
       yield `machine-confirmed`; no `verified` key yields `unverified`.
 - [ ] An unknown `status` value is reported verbatim, not coerced or dropped.
 - [ ] `find --status` / `--trust` are repeatable, OR within a flag and AND

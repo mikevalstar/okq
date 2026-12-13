@@ -35,6 +35,7 @@ when working in a Markdown-with-frontmatter knowledge base.
 | `validate` | OKF conformance: unparseable, untyped, or malformed docs, plus dead links, deprecated targets, duplicate titles, and staleness. `--check`, `--severity`, `--today`. |
 | `lint` | Authoring hygiene beyond conformance, 13 coded rules (L1–L13). `--check`, `--rule`, `--ignore`. Never an error, never affects conformance. |
 | `schema <command>` | JSON Schema for a command's `--json` output (the agent contract). |
+| `migrate` | Preview migration to OKF 0.3. Use `--json` to get tasks, `--write` for safe edits, `--check` to verify the version. See `okq-maintain`. |
 | `spec` | Print the OKF specification this build implements (v0.3, or `--okf-version 0.2`, verbatim, embedded — works offline, no bundle needed). `--section <heading>`. |
 | `new <type> [title]` | Create one concept from a template (`adr` \| `feature`). `--list`. |
 | `init` | Scaffold a new OKF bundle (idempotent). |
